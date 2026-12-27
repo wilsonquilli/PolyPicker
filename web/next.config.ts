@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
       { source: "/teams", destination: "/nba/teams", permanent: true },
       { source: "/standings", destination: "/nba/standings", permanent: true },
       { source: "/accuracy", destination: "/nba/accuracy", permanent: true },
+      // "My bets" was removed (no bet tracking); old links and installed-app shortcuts land on the home page.
+      { source: "/bets", destination: "/", permanent: true },
     ];
   },
   async headers() {

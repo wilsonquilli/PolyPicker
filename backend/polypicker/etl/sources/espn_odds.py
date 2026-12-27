@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 import polars as pl
 from sqlalchemy import Engine, text
 
+from polypicker import pricing
 from polypicker.db import models as m
 from polypicker.etl import load
 from polypicker.etl.issues import IssueLog
@@ -44,21 +45,12 @@ def http_get(url: str, params: dict | None = None) -> dict:
 
 
 def american_to_decimal(ml: float | int | None) -> float | None:
-    if ml is None:
-        return None
-    ml = float(ml)
-    if ml == 0:
-        return None
-    return 1 + ml / 100 if ml > 0 else 1 + 100 / abs(ml)
+    return pricing.american_to_decimal(ml)
 
 
 def no_vig_home(home_ml, away_ml) -> float | None:
-    """Moneylines -> P(home wins) with the bookmaker margin removed (normalised implied probabilities)."""
-    dh, da = american_to_decimal(home_ml), american_to_decimal(away_ml)
-    if not dh or not da:
-        return None
-    ph, pa = 1 / dh, 1 / da
-    return ph / (ph + pa)
+    """Moneylines -> P(home wins) with the bookmaker margin removed (proportional: q_i / sum q)."""
+    return pricing.devig_american_two_way(home_ml, away_ml)
 
 
 def _ml(side: dict, which: str | None = None):

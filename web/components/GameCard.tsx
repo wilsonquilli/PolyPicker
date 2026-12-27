@@ -23,7 +23,7 @@ function TeamRow({ side, p, isFavorite, final, won, league, t }: { side: GameSid
       )}
       {p !== null && (
         <span
-          className={`tabular min-w-[52px] rounded-lg px-2 py-1 text-center text-sm font-bold ${isFavorite ? "bg-accent text-accent-fg" : "bg-surface-2 text-ink"}`}
+          className={`tabular min-w-[52px] rounded-lg px-2 py-1 text-center text-sm font-bold ${isFavorite ? "bg-accent-solid text-accent-fg" : "bg-surface-2 text-ink"}`}
           title={isFavorite ? t("Model favorite") : t("Model underdog")}
         >
           {Math.round(p * 100)}%

@@ -1,0 +1,447 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-27T18:09:26+00:00",
+  "title": "Design System: PolyPicker",
+  "extensions": {
+    "colorMeta": {
+      "logo-blue": {
+        "role": "primary",
+        "displayName": "Logo Blue",
+        "canonical": "#1a63e6",
+        "tonalRamp": [
+          "#142139",
+          "#0d3173",
+          "#1245a1",
+          "#185cd8",
+          "#4782eb",
+          "#7ea7f1",
+          "#bad0f7",
+          "#ecf1f8"
+        ]
+      },
+      "logo-blue-deep": {
+        "role": "primary",
+        "displayName": "Logo Blue, Deep",
+        "canonical": "#1552c4",
+        "tonalRamp": [
+          "#142139",
+          "#0c3073",
+          "#1143a1",
+          "#175bd9",
+          "#4780eb",
+          "#7ea6f1",
+          "#bacff8",
+          "#ecf0f8"
+        ]
+      },
+      "logo-blue-night": {
+        "role": "primary",
+        "displayName": "Logo Blue, Night",
+        "canonical": "#5b97ff",
+        "tonalRamp": [
+          "#0f203d",
+          "#002f80",
+          "#0041b2",
+          "#0058f0",
+          "#337eff",
+          "#70a4ff",
+          "#b2ceff",
+          "#ebf0fa"
+        ]
+      },
+      "logo-blue-wash": {
+        "role": "primary",
+        "displayName": "Logo Blue Wash",
+        "canonical": "#e8f0ff",
+        "tonalRamp": [
+          "#0f1f3d",
+          "#002c80",
+          "#003eb2",
+          "#0053f0",
+          "#337aff",
+          "#70a2ff",
+          "#b2cdff",
+          "#ebf0fa"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#595959",
+          "#787878",
+          "#999999",
+          "#b8b8b8",
+          "#d9d9d9",
+          "#f2f2f2"
+        ]
+      },
+      "mist": {
+        "role": "neutral",
+        "displayName": "Mist",
+        "canonical": "#f4f5f8",
+        "tonalRamp": [
+          "#21242b",
+          "#32394e",
+          "#454f6d",
+          "#5d6b92",
+          "#828eb0",
+          "#a8b0c7",
+          "#d0d4e1",
+          "#f1f1f4"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e4e7ee",
+        "tonalRamp": [
+          "#21242b",
+          "#313a4e",
+          "#45516e",
+          "#5d6d93",
+          "#8290b0",
+          "#a7b1c8",
+          "#d0d5e1",
+          "#f1f2f4"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#11151c",
+        "tonalRamp": [
+          "#21252c",
+          "#303b4f",
+          "#43536f",
+          "#5b7095",
+          "#8092b2",
+          "#a6b3c9",
+          "#cfd6e2",
+          "#f0f2f4"
+        ]
+      },
+      "slate": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "#5f6878",
+        "tonalRamp": [
+          "#242629",
+          "#383e47",
+          "#4f5664",
+          "#6a7486",
+          "#8d96a5",
+          "#afb5c0",
+          "#d4d8dd",
+          "#f1f2f3"
+        ]
+      },
+      "slate-faint": {
+        "role": "neutral",
+        "displayName": "Slate Faint",
+        "canonical": "#666f82",
+        "tonalRamp": [
+          "#232529",
+          "#383d47",
+          "#4e5564",
+          "#697386",
+          "#8d95a5",
+          "#afb5c0",
+          "#d4d7dd",
+          "#f1f2f3"
+        ]
+      },
+      "night": {
+        "role": "neutral",
+        "displayName": "Night",
+        "canonical": "#0e1117",
+        "tonalRamp": [
+          "#21242c",
+          "#303b4f",
+          "#44526f",
+          "#5b6e95",
+          "#8091b2",
+          "#a6b2c9",
+          "#cfd6e2",
+          "#f0f2f4"
+        ]
+      },
+      "night-surface": {
+        "role": "neutral",
+        "displayName": "Night Surface",
+        "canonical": "#151a22",
+        "tonalRamp": [
+          "#21252c",
+          "#313c4f",
+          "#44546e",
+          "#5c7194",
+          "#8193b1",
+          "#a7b4c8",
+          "#d0d7e2",
+          "#f0f2f4"
+        ]
+      },
+      "win-green": {
+        "role": "outcome",
+        "displayName": "Win Green",
+        "canonical": "#0b7d57",
+        "tonalRamp": [
+          "#13392d",
+          "#0a7552",
+          "#0ea472",
+          "#13dc99",
+          "#44eeb5",
+          "#7cf3cc",
+          "#b9f9e3",
+          "#ecf9f4"
+        ]
+      },
+      "loss-red": {
+        "role": "outcome",
+        "displayName": "Loss Red",
+        "canonical": "#cc2d2d",
+        "tonalRamp": [
+          "#351818",
+          "#681717",
+          "#922020",
+          "#c42b2b",
+          "#da5858",
+          "#e58a8a",
+          "#f1c0c0",
+          "#f7eded"
+        ]
+      },
+      "caution-amber": {
+        "role": "outcome",
+        "displayName": "Caution Amber",
+        "canonical": "#98641a",
+        "tonalRamp": [
+          "#362916",
+          "#6d4813",
+          "#98641a",
+          "#cd8723",
+          "#e1a651",
+          "#eac085",
+          "#f4ddbe",
+          "#f8f3ed"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Matchup titles and big section heroes on wide screens."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page h1s and section h2s."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card and panel titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Descriptions, rows and team names; prose capped at 65–75ch."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Chips, buttons, tags and badges."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Uppercase table headers and dense card meta only."
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "Every probability, score, price and stat, in tabular figures."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card",
+        "value": "0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06)",
+        "purpose": "Every card and the active segment (light theme)."
+      },
+      {
+        "name": "card-night",
+        "value": "0 1px 2px rgb(0 0 0 / 0.3)",
+        "purpose": "Card shadow in the dark theme."
+      },
+      {
+        "name": "floating",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "Back-to-top, carousel arrows, floating combo button only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "page-fade-out",
+        "value": "120ms ease-out",
+        "purpose": "Outgoing page in view transitions."
+      },
+      {
+        "name": "page-fade-in",
+        "value": "180ms ease-out 40ms, 4px rise",
+        "purpose": "Incoming page in view transitions."
+      },
+      {
+        "name": "hover",
+        "value": "150ms ease (Tailwind transition default)",
+        "purpose": "Hover color/background changes; never opacity fades."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce disables view-transition animation",
+        "purpose": "Accessibility."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      },
+      {
+        "name": "container",
+        "value": "1400px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main action (Browse games, Track bet, Try again).",
+      "html": "<button class=\"ds-btn-primary\">Browse games</button>",
+      "css": ".ds-btn-primary{font-family:var(--font-geist-sans),system-ui,sans-serif;background:var(--accent-solid,#1a63e6);color:#fff;border:0;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;cursor:pointer;transition:background-color .15s ease-out}.ds-btn-primary:hover{background:var(--accent-hover,#1552c4)}.ds-btn-primary:focus-visible{outline:2px solid var(--accent,#1a63e6);outline-offset:2px}.ds-btn-primary:active{transform:translateY(1px)}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Neutral action beside a primary (Home, Export).",
+      "html": "<button class=\"ds-btn-secondary\">Home</button>",
+      "css": ".ds-btn-secondary{font-family:var(--font-geist-sans),system-ui,sans-serif;background:var(--surface,#fff);color:var(--text,#11151c);border:1px solid var(--border,#e4e7ee);border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;cursor:pointer;transition:background-color .15s ease-out}.ds-btn-secondary:hover{background:var(--surface-2,#f4f5f8)}.ds-btn-secondary:focus-visible{outline:2px solid var(--accent,#1a63e6);outline-offset:2px}.ds-btn-secondary:active{transform:translateY(1px)}"
+    },
+    {
+      "name": "Jump Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Quick jump-link or filter with a line icon.",
+      "html": "<a class=\"ds-chip\" href=\"#\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15.5\" rx=\"2.5\"/><path d=\"M3.5 10h17M8 3v4M16 3v4\"/></svg>24 games today</a>",
+      "css": ".ds-chip{font-family:var(--font-geist-sans),system-ui,sans-serif;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid var(--border,#e4e7ee);background:var(--surface,#fff);color:var(--text-muted,#5f6878);border-radius:9999px;padding:6px 12px;font-size:12px;font-weight:600;text-decoration:none;transition:color .15s,transform .15s}.ds-chip:hover{color:var(--text,#11151c);transform:translateY(-1px)}.ds-chip:focus-visible{outline:2px solid var(--accent,#1a63e6);outline-offset:2px}.ds-chip:active{transform:none}"
+    },
+    {
+      "name": "Sport Nav Pill",
+      "kind": "nav",
+      "refersTo": "nav-pill",
+      "description": "Header sport and section tabs; active state is Mist.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-pill\" href=\"#\">Trending</a><a class=\"ds-pill ds-pill-active\" href=\"#\" aria-current=\"page\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3v18\"/><path d=\"M5.6 5.6a9 9 0 0 1 0 12.8M18.4 5.6a9 9 0 0 0 0 12.8\"/></svg>Basketball</a><a class=\"ds-pill\" href=\"#\">Soccer</a></nav>",
+      "css": ".ds-nav{display:flex;gap:4px}.ds-pill{font-family:var(--font-geist-sans),system-ui,sans-serif;display:flex;align-items:center;gap:6px;white-space:nowrap;border-radius:8px;padding:6px 12px;font-size:14px;font-weight:500;color:var(--text-muted,#5f6878);text-decoration:none;transition:color .15s}.ds-pill:hover{color:var(--text,#11151c)}.ds-pill:focus-visible{outline:2px solid var(--accent,#1a63e6);outline-offset:2px}.ds-pill:active{background:var(--surface-3,#eceef3)}.ds-pill-active{background:var(--surface-2,#f4f5f8);color:var(--text,#11151c);font-weight:600}"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "custom",
+      "refersTo": "segmented-track",
+      "description": "Switch views in place (Final margin / Total points).",
+      "html": "<div class=\"ds-seg\" role=\"tablist\"><button class=\"ds-seg-opt ds-seg-on\" role=\"tab\" aria-selected=\"true\">Final margin</button><button class=\"ds-seg-opt\" role=\"tab\">Total points</button></div>",
+      "css": ".ds-seg{display:inline-flex;gap:4px;background:var(--surface-2,#f4f5f8);border-radius:12px;padding:4px}.ds-seg-opt{font-family:var(--font-geist-sans),system-ui,sans-serif;border:0;background:transparent;border-radius:8px;padding:6px 14px;font-size:14px;font-weight:500;color:var(--text-muted,#5f6878);cursor:pointer;transition:color .15s}.ds-seg-opt:hover{color:var(--text,#11151c)}.ds-seg-opt:focus-visible{outline:2px solid var(--accent,#1a63e6);outline-offset:2px}.ds-seg-opt:active{background:var(--surface-3,#eceef3)}.ds-seg-on{background:var(--surface,#fff);color:var(--text,#11151c);box-shadow:0 1px 2px rgb(16 24 40/.04),0 1px 3px rgb(16 24 40/.06)}"
+    },
+    {
+      "name": "Game Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Signature forecast card: meta row, two teams with probability badges, probability bar, reason, footer.",
+      "html": "<article class=\"ds-card\"><div class=\"ds-meta\"><span><b>NBA</b> · Regular season</span><span>6:00 PM ET</span></div><div class=\"ds-team\"><span class=\"ds-name\">Wizards<small>10-20</small></span><span class=\"ds-badge\">20%</span></div><div class=\"ds-team\"><span class=\"ds-name\">Cavaliers<small>14-15</small></span><span class=\"ds-badge ds-badge-fav\">80%</span></div><div class=\"ds-bar\"><span style=\"width:80%\"></span></div><p class=\"ds-foot\">Proj. 109–120 · Favorite<span>Updated 1h ago</span></p></article>",
+      "css": ".ds-card{font-family:var(--font-geist-sans),system-ui,sans-serif;width:300px;background:var(--surface,#fff);border:1px solid var(--border,#e4e7ee);border-radius:16px;padding:16px;box-shadow:0 1px 2px rgb(16 24 40/.04),0 1px 3px rgb(16 24 40/.06);color:var(--text,#11151c);transition:border-color .15s}.ds-card:hover{border-color:rgb(26 99 230/.4)}.ds-card:focus-within{outline:2px solid var(--accent,#1a63e6);outline-offset:2px}.ds-meta,.ds-foot{display:flex;justify-content:space-between;font-size:11px;color:var(--text-faint,#666f82);margin:0}.ds-team{display:flex;justify-content:space-between;align-items:center;margin-top:10px}.ds-name{font-size:14px;font-weight:600;display:flex;flex-direction:column}.ds-name small{font-size:11px;font-weight:400;color:var(--text-faint,#666f82)}.ds-badge{min-width:52px;text-align:center;border-radius:8px;padding:4px 8px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--surface-2,#f4f5f8)}.ds-badge-fav{background:var(--accent-solid,#1a63e6);color:#fff}.ds-bar{margin:14px 0 12px;height:6px;border-radius:9999px;background:var(--surface-3,#eceef3);overflow:hidden}.ds-bar span{display:block;height:100%;margin-left:auto;background:var(--accent,#1a63e6);border-radius:9999px}"
+    },
+    {
+      "name": "Status Tag",
+      "kind": "custom",
+      "refersTo": "status-tag",
+      "description": "Graded outcome: Win Green for right, Loss Red for wrong.",
+      "html": "<span class=\"ds-tag ds-win\">✓ Pick right</span> <span class=\"ds-tag ds-loss\">✕ Pick wrong</span>",
+      "css": ".ds-tag{font-family:var(--font-geist-sans),system-ui,sans-serif;font-size:11px;font-weight:600}.ds-win{color:var(--win,#0b7d57)}.ds-loss{color:var(--loss,#cc2d2d)}"
+    },
+    {
+      "name": "Caution Notice",
+      "kind": "custom",
+      "refersTo": "notice",
+      "description": "Responsible-gambling panel above value content.",
+      "html": "<p class=\"ds-notice\">Informational only, not financial advice. Most bettors lose over time. 21+ where legal. Problem gambling help: 1-800-GAMBLER.</p>",
+      "css": ".ds-notice{font-family:var(--font-geist-sans),system-ui,sans-serif;margin:0;max-width:640px;background:var(--warn-soft,#fdf4e3);color:var(--warn,#98641a);border-radius:12px;padding:12px 16px;font-size:14px;line-height:1.43}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Public Scoreboard",
+    "overview": "PolyPicker posts its forecasts the way a stadium posts the score: big, clear numbers that anyone can read at a glance, with every result left on the board, wins and misses alike. The number is the hero. Each surface exists to put a probability, a projected score or a graded result in front of the visitor fast, and then to let the curious drill into the method behind it. Chrome stays quiet so the figures can be loud.\n\nThe board is honest, not flashy. Color is spent on meaning: Logo Blue marks the pick, green and red mark what actually happened, amber marks caution. Everything else is ink on paper (or on night, in the dark theme), built from neutral layers and hairline borders. Familiar product patterns (tabs, pills, cards, tables) are kept on purpose, because a visitor checking picks before tip-off should never stop to learn the interface.\n\nThis system rejects two looks outright. **Generic AI SaaS:** violet gradients, glass cards, emoji standing in for icons, and uppercase eyebrows over every heading. **The cluttered stats site:** ad-choked pages, table dumps and tiny gray text. A scoreboard is dense but legible; it never shouts and never clutters.",
+    "keyCharacteristics": [
+      "Numbers first: probabilities and scores set in bold tabular numerals, the largest element in their block.",
+      "One accent, used for meaning: Logo Blue for the pick, the primary action and the current selection.",
+      "Quiet neutral layers and hairline borders instead of decoration.",
+      "Familiar, consistent controls: the same pill, chip, segmented control and card everywhere.",
+      "Light and dark themes of equal standing, both meeting WCAG AA."
+    ],
+    "rules": [
+      {
+        "name": "The One Blue Rule",
+        "body": "Logo Blue is the only accent. It means \"the pick\", \"the action\" or \"you are here\", and never decoration. A second accent hue, a gradient or a violet tint fails the system.",
+        "section": "colors"
+      },
+      {
+        "name": "The Scoreboard Truth Rule",
+        "body": "Green and red are reserved for real outcomes and real money signals (graded picks, EV, live). Never use them to make a forecast look exciting before the game is played.",
+        "section": "colors"
+      },
+      {
+        "name": "The Number Is the Headline Rule",
+        "body": "In any forecast block, the probability or score is the heaviest typographic element. Labels describe it in Slate; they never compete with it.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline Rule",
+        "body": "Separate with a 1px Hairline border or a neutral step, never a heavy shadow, a colored side stripe or a glow. A card's border may turn Logo Blue at 40% on hover; that's its only color change.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** make the probability or score the boldest element in its block, set in tabular numerals.",
+      "**Do** use Logo Blue (#1a63e6; #5b97ff for dark-mode text) only for the pick, the primary action and the current selection.",
+      "**Do** reserve Win Green, Loss Red and Caution Amber for real outcomes, live states and caution.",
+      "**Do** separate surfaces with Hairline borders (#e4e7ee / #262d3a) and neutral steps, plus the single card shadow.",
+      "**Do** use the line icon set for every icon, at the text's color.",
+      "**Do** keep secondary text at Slate or Slate Faint and verify 4.5:1 contrast in both themes.",
+      "**Do** put context like \"league · season\" in a muted line under the heading."
+    ],
+    "donts": [
+      "**Don't** add violet or purple, gradients, gradient text or glass cards (generic AI SaaS).",
+      "**Don't** use emoji as icons, or uppercase accent \"eyebrow\" labels above headings.",
+      "**Don't** fade buttons or rows on hover (`opacity`); change color or background instead.",
+      "**Don't** dump unformatted tables, shrink text below 11px or stack ads and filler around the numbers (cluttered stats site).",
+      "**Don't** add a colored stripe down one side of a card, or a glow behind anything.",
+      "**Don't** introduce a second font family for display or \"data\" flavor.",
+      "**Don't** animate for decoration: motion is limited to the 120–180ms page fade, hover color changes and live-state pulses, and all of it respects reduced motion."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "d15b3272b39db666acd758d41298a186ce4431f56f756535c2d32df00fc865c4"
+  }
+}

@@ -9,6 +9,7 @@ import { LEAGUES, todayET, whenLabel, type LeagueKey } from "@/lib/home";
 import type { T } from "@/lib/i18n";
 import { getLang, getT } from "@/lib/i18n/server";
 import { SOCCER_LEAGUES, teamCss, type LeagueSlug } from "@/lib/soccer";
+import { Icon, SportIcon } from "@/components/icons";
 
 /**
  * Combos from `GET /combos`: multi-leg picks (Polymarket "Combo" / sportsbook parlay) that win only if every leg wins.
@@ -26,13 +27,13 @@ interface Leg {
 type Status = "open" | "live" | "won" | "lost" | "void";
 interface Combo {
   id: number; kind: Kind; n_legs: number; status: Status; settled: boolean; legs: Leg[]; p_model: number; p_market: number | null;
-  payout: number; payout_basis: "market" | "model"; edge: number | null;
+  payout: number; payout_basis: "book" | "market" | "model"; edge: number | null;
 }
 type Slot = Combo | { kind: Kind; n_legs: number; status: "none" };
 type Data = Record<Sport, { combos: Slot[]; recent: Combo[] }>;
 
 const SPORTS: { key: Sport; label: string; icon: string }[] = [
-  { key: "nba", label: "NBA", icon: "🏀" }, { key: "nfl", label: "NFL", icon: "🏈" }, { key: "soccer", label: "Soccer", icon: "⚽" },
+  { key: "nba", label: "NBA", icon: "nba" }, { key: "nfl", label: "NFL", icon: "nfl" }, { key: "soccer", label: "Soccer", icon: "soccer" },
 ];
 const pct = (p: number) => (p > 0 && p < 0.01 ? "<1%" : `${Math.round(p * 100)}%`);
 const money = (v: number) => `$${v >= 100 ? v.toFixed(0) : v.toFixed(2)}`;
@@ -57,12 +58,11 @@ export async function Combos() {
   return (
     <section aria-labelledby="combos-h" className="flex flex-col gap-4">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-accent">{t("Combos")}</p>
         <h2 id="combos-h" className="text-xl font-bold tracking-tight sm:text-2xl">{t("Best combos right now")}</h2>
         <p className="mt-0.5 max-w-2xl text-sm text-muted">{t("Multi-leg picks or Parlay, only pays if every leg wins. Our picks for each sport.")}</p>
       </div>
       <Tabs label={t("Combos by sport")} initial={initial}
-        tabs={SPORTS.map((s) => ({ key: `combos-${s.key}`, label: <><span aria-hidden>{s.icon}</span>{t(s.label)}</> }))}
+        tabs={SPORTS.map((s) => ({ key: `combos-${s.key}`, label: <><SportIcon sport={s.icon} />{t(s.label)}</> }))}
         panels={SPORTS.map((s) => <SportPanel key={s.key} d={data![s.key] ?? { combos: [], recent: [] }} t={t} when={when} />)} />
     </section>
   );
@@ -73,7 +73,7 @@ function SportPanel({ d, t, when }: { d: { combos: Slot[]; recent: Combo[] }; t:
   const order = [...d.combos].sort((a, b) => (a.kind === b.kind ? a.n_legs - b.n_legs : a.kind === "safe" ? -1 : 1));
   return (
     <div className="flex flex-col gap-5">
-      <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
+      <div className="no-scrollbar -mx-4 flex scroll-px-4 snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
         {order.map((c) => (
           <div key={`${c.kind}-${c.n_legs}`} className="w-[88%] shrink-0 snap-start sm:w-auto">
             {isCombo(c) ? <ComboCard combo={c} t={t} when={when} /> : <EmptyCard kind={c.kind} n={c.n_legs} t={t} />}
@@ -83,7 +83,7 @@ function SportPanel({ d, t, when }: { d: { combos: Slot[]; recent: Combo[] }; t:
       {d.recent.length > 0 && (
         <div>
           <h3 className="mb-2 text-sm font-semibold">{t("Recent combo results")}</h3>
-          <Carousel label={t("Recent combo results")} className="-mx-1 px-1 pb-1">
+          <Carousel label={t("Recent combo results")} className="-mx-1 scroll-px-1 px-1 pb-1">
             {d.recent.map((c) => <li key={c.id} className="shrink-0 snap-start"><ResultCard combo={c} t={t} /></li>)}
           </Carousel>
         </div>
@@ -96,7 +96,7 @@ function KindTag({ kind, n, t }: { kind: Kind; n: number; t: T }) {
   const safe = kind === "safe";
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${safe ? "bg-win/15 text-win" : "bg-warn/15 text-warn"}`}>
-      <span aria-hidden>{safe ? "🛡️" : "🔥"}</span>{safe ? t("Safer combo") : t("Riskier combo")} · {t("{n} legs", { n })}
+      <Icon name={safe ? "shield" : "flame"} size={12} />{safe ? t("Safer combo") : t("Riskier combo")} · {t("{n} legs", { n })}
     </span>
   );
 }
@@ -182,7 +182,7 @@ function LegRow({ l, t, when }: { l: Leg; t: T; when: When }) {
     : null;
   return (
     <li>
-      <Link href={l.href} className="flex items-center gap-2.5 py-2 hover:opacity-80">
+      <Link href={l.href} className="flex items-center gap-2.5 py-2 transition-colors hover:text-accent">
         {l.team ? badge(l.team, 28) : <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-[10px] font-bold text-muted">X</span>}
         <div className="min-w-0 flex-1">
           <p className={`truncate text-sm font-semibold ${l.result === "lost" ? "text-muted line-through decoration-loss/60" : ""}`}>{legLabel(l, t)}</p>
@@ -209,13 +209,13 @@ function ResultCard({ combo, t }: { combo: Combo; t: T }) {
   return (
     <article className={`flex w-[250px] flex-col gap-2 rounded-xl border bg-surface px-3 py-2.5 text-sm shadow-card ${won ? "border-win/50" : "border-line"}`}>
       <div className="flex items-center justify-between gap-2 text-[11px]">
-        <span className="font-semibold text-muted">{combo.kind === "safe" ? "🛡️" : "🔥"} {combo.kind === "safe" ? t("Safer") : t("Riskier")} · {t("{n} legs", { n: combo.n_legs })}</span>
+        <span className="flex items-center gap-1 font-semibold text-muted"><Icon name={combo.kind === "safe" ? "shield" : "flame"} size={12} />{combo.kind === "safe" ? t("Safer") : t("Riskier")} · {t("{n} legs", { n: combo.n_legs })}</span>
         <StatusTag combo={combo} t={t} />
       </div>
       <ul className="flex flex-col gap-1">
         {combo.legs.map((l) => (
           <li key={l.game_id}>
-            <Link href={l.href} className="flex items-center gap-2 hover:opacity-80">
+            <Link href={l.href} className="flex items-center gap-2 transition-colors hover:text-accent">
               <span className="flex w-5 shrink-0 justify-center"><Mark l={l} t={t} size={18} /></span>
               <span className={`min-w-0 flex-1 truncate ${l.result === "lost" ? "text-muted line-through decoration-loss/60" : ""}`}>{legLabel(l, t)}</span>
               <span className="tabular text-[11px] text-muted">{pct(l.p_model)}</span>

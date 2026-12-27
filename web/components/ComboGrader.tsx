@@ -9,10 +9,10 @@ import { addDays } from "@/lib/format";
 import { LEAGUES, todayET, whenLabel, type LeagueKey } from "@/lib/home";
 import type { Lang, T } from "@/lib/i18n";
 import { MAX_LEGS, slip, useSlip, type Sport } from "@/lib/slip";
-import { bets } from "@/lib/bets";
 import { UpdatedAt } from "@/components/client";
 import { lastUpdated } from "@/lib/types";
 import { SOCCER_LEAGUES, teamCss, type LeagueSlug } from "@/lib/soccer";
+import { Icon, SportIcon } from "@/components/icons";
 
 /**
  * Combo grader (home page). Users tap outcomes on the game cards (PickButton) to build a combo across NBA, NFL and
@@ -35,7 +35,7 @@ interface Leg {
 interface Combo {
   chance: number; chance_pregame: number; dead: boolean; p_market: number | null; fair_odds: number | null; market_odds: number | null;
   book_odds: number | null; book_implied: number | null; ev: number | null; edge: number | null; value_basis: "odds" | "market" | null;
-  verdict: "good" | "fair" | "bad" | null; payout: number | null; payout_basis: "odds" | "market" | "model"; grade: string;
+  verdict: "good" | "fair" | "bad" | null; payout: number | null; payout_basis: "odds" | "book" | "market" | "model"; grade: string;
   weakest: { key: string; p_model: number; chance_without: number } | null; status: "open" | "live" | "won" | "lost" | "void";
   settled: boolean; n_legs: number; swap: { leg: Leg; chance_with: number } | null;
 }
@@ -63,7 +63,7 @@ export function PickButton({ legKey, label, p, modelPick }: { legKey: string; la
       <span className="relative flex items-center justify-between gap-2 px-2.5 py-1.5 text-sm">
         <span className={`flex min-w-0 items-center gap-1.5 ${modelPick || on ? "font-semibold" : ""}`}>
           <span aria-hidden className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold leading-none ${
-            on ? "bg-accent text-accent-fg" : "border border-line text-muted"}`}>{on ? "✓" : "+"}</span>
+            on ? "bg-accent-solid text-accent-fg" : "border border-line text-muted"}`}>{on ? "✓" : "+"}</span>
           <span className="truncate">{label}</span>
         </span>
         <span className={`tabular font-bold ${modelPick || on ? "text-accent" : "text-muted"}`}>{p !== null ? `${Math.round(p * 100)}%` : "—"}</span>
@@ -182,7 +182,6 @@ export function ComboGrader() {
   return (
     <section ref={ref} aria-labelledby="grader-h" className="flex scroll-mt-20 flex-col gap-4">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-accent">{t("Combo grader")}</p>
         <h2 id="grader-h" className="scroll-mt-20 text-xl font-bold tracking-tight sm:text-2xl">{t("Grade your combo")}</h2>
         <p className="mt-0.5 max-w-2xl text-sm text-muted">{t("Pick game outcomes across the NBA, NFL and soccer. We grade your combo with our models: chance to hit, fair odds and how it compares to the betting market.")}</p>
       </div>
@@ -190,13 +189,13 @@ export function ComboGrader() {
       {keys.length === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-2xl border border-dashed border-line p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <span aria-hidden className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-lg">🧮</span>
+            <span aria-hidden className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"><Icon name="grader" size={20} /></span>
             <div>
               <p className="font-semibold">{t("Your combo is empty")}</p>
               <p className="text-sm text-muted">{t("Tap any outcome on the games below to add it as a leg.")}</p>
             </div>
           </div>
-          <a href="#markets-h" className="shrink-0 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-accent-fg hover:opacity-90">{t("Browse games ↓")}</a>
+          <a href="#markets-h" className="shrink-0 rounded-full bg-accent-solid px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-accent-hover">{t("Browse games ↓")}</a>
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-5">
@@ -239,8 +238,8 @@ export function ComboGrader() {
 
       {keys.length > 0 && !inView && (
         <a href="#grader-h"
-          className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-30 flex -translate-x-1/2 whitespace-nowrap items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg shadow-lg transition hover:opacity-90 md:bottom-6">
-          <span aria-hidden>🧮</span>
+          className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-30 flex -translate-x-1/2 whitespace-nowrap items-center gap-2 rounded-full bg-accent-solid px-4 py-2.5 text-sm font-semibold text-accent-fg shadow-lg transition hover:bg-accent-hover md:bottom-6">
+          <Icon name="grader" size={16} />
           {t(keys.length === 1 ? "{n} leg" : "{n} legs", { n: keys.length })}
           {combo && <span className="tabular rounded-full bg-white/20 px-2 py-0.5 text-xs">{combo.grade} · {pct(combo.chance)}</span>}
           <span aria-hidden>↑</span>
@@ -271,7 +270,7 @@ function LegRow({ l, t, lang, weakest }: { l: Leg; t: T; lang: Lang; weakest: bo
   const today = todayET();
   const when = whenLabel(l.tipoff_utc, todayET(new Date(l.tipoff_utc)), today, addDays(today, 1), lang);
   const context = l.sport === "soccer" && l.league ? SOCCER_LEAGUES[l.league]?.short ?? "" : LEAGUES[l.sport as LeagueKey]?.label ?? "";
-  const icon = l.sport === "soccer" ? "⚽" : LEAGUES[l.sport as LeagueKey]?.icon;
+  const icon = <SportIcon sport={l.sport} size={13} className="inline-block -mt-0.5 mr-0.5" />;
   const opp = l.pick === "home" ? l.away : l.home;
   const started = l.game_status !== "scheduled";
   const score = started && l.home_score != null && l.away_score != null
@@ -279,7 +278,7 @@ function LegRow({ l, t, lang, weakest }: { l: Leg; t: T; lang: Lang; weakest: bo
     : null;
   return (
     <li className="flex items-center gap-2.5 py-2">
-      <Link href={l.href} className="flex min-w-0 flex-1 items-center gap-2.5 hover:opacity-80">
+      <Link href={l.href} className="flex min-w-0 flex-1 items-center gap-2.5 transition-colors hover:text-accent">
         {l.team ? badge(l, l.team, 28) : <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-[10px] font-bold text-muted">X</span>}
         <div className="min-w-0 flex-1">
           <p className={`flex items-center gap-1.5 text-sm font-semibold ${l.result === "lost" ? "text-muted line-through decoration-loss/60" : ""}`}>
@@ -364,78 +363,12 @@ function Result({ combo, legs, t, lang, loading, onShare, copied }: {
         <p className="rounded-xl bg-surface-2 px-3 py-2 text-sm text-muted">{t("Every game in this combo is over. It clears automatically the next time you open PolyPicker.")}</p>
       )}
 
-      {!combo.settled && !combo.dead && <TrackBet combo={combo} legs={legs} t={t} />}
-
       <div className="mt-auto flex items-center gap-2">
-        <button type="button" onClick={onShare} className="flex-1 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-accent-fg hover:opacity-90">
+        <button type="button" onClick={onShare} className="flex-1 rounded-full bg-accent-solid px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-accent-hover">
           {copied ? t("Link copied ✓") : t("Share this grade")}
         </button>
       </div>
     </article>
-  );
-}
-
-const matchup = (l: Leg) => (l.sport === "soccer" ? `${l.home.abbr} v ${l.away.abbr}` : `${l.away.abbr} @ ${l.home.abbr}`);
-
-/** "I placed this bet": stake + the odds the user got, saved to My bets (this browser) and graded there. */
-function TrackBet({ combo, legs, t }: { combo: Combo; legs: Leg[]; t: T }) {
-  const [open, setOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const suggested = combo.market_odds ?? combo.fair_odds;
-  const [stake, setStake] = useState("10");
-  const [odds, setOdds] = useState(suggested !== null ? `${suggested > 0 ? "+" : ""}${suggested}` : "");
-  const [book, setBook] = useState("");
-  const started = legs.some((l) => l.game_status !== "scheduled");
-  const stakeN = Number(stake);
-  const oddsN = Number(odds.replace(/\s|\+/g, ""));
-  const ok = stakeN > 0 && Number.isFinite(oddsN) && Math.abs(oddsN) >= 100;
-
-  if (saved) {
-    return (
-      <p className="rounded-xl bg-win/10 px-3 py-2 text-sm text-win">
-        ✓ {t("Saved to My bets.")} <Link href="/bets" className="font-semibold underline">{t("View →")}</Link>
-      </p>
-    );
-  }
-  if (started) return null;   // only bets placed before kickoff are tracked
-  if (!open) {
-    return (
-      <button type="button" onClick={() => setOpen(true)}
-        className="rounded-full border border-accent px-4 py-2 text-sm font-semibold text-accent hover:bg-accent-soft">
-        {t("I placed this bet: track it")}
-      </button>
-    );
-  }
-  const save = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!ok) return;
-    bets.add({
-      legs: legs.map((l) => ({ key: l.key, label: legLabel(l, t), matchup: matchup(l), p_model: l.p_model })),
-      stake: stakeN, odds: oddsN, book: book.trim() || undefined, chance: combo.chance_pregame, market: combo.p_market,
-    });
-    setSaved(true);
-  };
-  const field = "w-full rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-sm tabular focus:border-accent focus:outline-none";
-  return (
-    <form onSubmit={save} className="flex flex-col gap-2 rounded-xl bg-surface-2/60 p-3">
-      <div className="grid grid-cols-3 gap-2">
-        <label className="flex flex-col gap-1 text-[11px] text-muted">{t("Stake ($)")}
-          <input inputMode="decimal" value={stake} onChange={(e) => setStake(e.target.value)} className={field} aria-invalid={!(stakeN > 0)} />
-        </label>
-        <label className="flex flex-col gap-1 text-[11px] text-muted">{t("Your odds")}
-          <input inputMode="text" value={odds} onChange={(e) => setOdds(e.target.value)} placeholder="+650" className={field}
-            aria-invalid={!(Math.abs(oddsN) >= 100)} />
-        </label>
-        <label className="flex flex-col gap-1 text-[11px] text-muted">{t("Book (optional)")}
-          <input value={book} onChange={(e) => setBook(e.target.value)} maxLength={40} className={field} />
-        </label>
-      </div>
-      <p className="text-[11px] text-muted">{t("American odds from your sportsbook, e.g. +650 or -120. Saved only on this device.")}</p>
-      <div className="flex gap-2">
-        <button type="submit" disabled={!ok} className="flex-1 rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-accent-fg disabled:opacity-50">{t("Save bet")}</button>
-        <button type="button" onClick={() => setOpen(false)} className="rounded-full px-3 py-1.5 text-sm text-muted hover:text-ink">{t("Cancel")}</button>
-      </div>
-    </form>
   );
 }
 

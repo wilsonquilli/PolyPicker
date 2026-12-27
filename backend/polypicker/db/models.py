@@ -297,6 +297,11 @@ class PolymarketNba(ProvenanceMixin, Base):
     p_home_live: Mapped[float | None] = mapped_column(Float)
     p_home_pregame: Mapped[float | None] = mapped_column(Float)
     pregame_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # executable quote for the *home* token while open (away: ask = 1 - best_bid); taker fee per share is
+    # rate * price * (1 - price) when the market has fees enabled (0 otherwise)
+    best_bid: Mapped[float | None] = mapped_column(Float)
+    best_ask: Mapped[float | None] = mapped_column(Float)
+    taker_fee_rate: Mapped[float | None] = mapped_column(Float)
     volume_usd: Mapped[float | None] = mapped_column(Float)
     liquidity_usd: Mapped[float | None] = mapped_column(Float)
     closed: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -393,7 +398,11 @@ class ValuePick(Base):
     price_dec: Mapped[float] = mapped_column(Float)
     book: Mapped[str] = mapped_column(String(64))
     fair_p: Mapped[float | None] = mapped_column(Float)         # book's no-vig probability of our side when flagged
-    ev: Mapped[float] = mapped_column(Float)
+    ev: Mapped[float] = mapped_column(Float)                    # at our_p (edge-shrunk when a fit exists)
+    ev_raw: Mapped[float | None] = mapped_column(Float)         # at the un-shrunk model probability
+    ev_lo: Mapped[float | None] = mapped_column(Float)          # at the conservative beta bound (polypicker/edge.py)
+    beta: Mapped[float | None] = mapped_column(Float)
+    label: Mapped[str | None] = mapped_column(String(16))       # value | marginal | no_edge | insufficient
     kelly: Mapped[float] = mapped_column(Float)
     prediction_revision: Mapped[int | None] = mapped_column(Integer)
     flagged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -405,6 +414,7 @@ class ValuePick(Base):
     close_price_dec: Mapped[float | None] = mapped_column(Float)
     close_line: Mapped[float | None] = mapped_column(Float)
     clv_prob: Mapped[float | None] = mapped_column(Float)
+    clv_price: Mapped[float | None] = mapped_column(Float)      # price_dec / close_price_dec - 1 (books only)
     beat_close: Mapped[bool | None] = mapped_column(Boolean)
     result: Mapped[str | None] = mapped_column(String(8))       # win | loss | push | void
     profit: Mapped[float | None] = mapped_column(Float)         # units, 1-unit stake

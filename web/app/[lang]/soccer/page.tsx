@@ -20,7 +20,6 @@ export default async function SoccerHub() {
   return (
     <div className="flex flex-col gap-8">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-accent">{t("Soccer")}</p>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("Competitions")}</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted">{t("Home, draw and away chances, expected goals and likely scores for every match, from our own model.")}</p>
       </div>
@@ -63,7 +62,7 @@ async function LeagueCard({ slug, games, total }: { slug: LeagueSlug; games: rea
   const lg = SOCCER_LEAGUES[slug];
   return (
     <Card className="flex flex-col">
-      <Link href={`/soccer/${slug}`} className="flex items-center gap-3 border-b border-line px-4 py-3 hover:opacity-80">
+      <Link href={`/soccer/${slug}`} className="flex items-center gap-3 border-b border-line px-4 py-3 transition-colors hover:text-accent">
         <LeagueFlag slug={slug} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="font-semibold">{lg.name}</div>

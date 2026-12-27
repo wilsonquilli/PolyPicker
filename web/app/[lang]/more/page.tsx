@@ -3,6 +3,7 @@ import { ThemeToggle } from "@/components/HeaderClient";
 import { InstallButton } from "@/components/pwa";
 import { SPORTS } from "@/lib/sports";
 import { getT } from "@/lib/i18n/server";
+import { SportIcon } from "@/components/icons";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -10,7 +11,6 @@ export async function generateMetadata() {
 }
 
 const LINKS = [
-  { href: "/bets", label: "My bets", sub: "Your tracked bets, record and profit" },
   { href: "/nba/teams", label: "NBA teams", sub: "All 30 teams, records and schedules" },
   { href: "/nba/value", label: "NBA value finder", sub: "Bets where our numbers beat the price" },
   { href: "/nba/accuracy", label: "NBA accuracy", sub: "How well the forecasts have done" },
@@ -30,7 +30,7 @@ export default async function MorePage() {
         {SPORTS.map((s) => (
           <li key={s.prefix}>
             <Link href={s.href} className="flex items-center gap-2 rounded-2xl border border-line bg-surface px-4 py-3 font-medium hover:bg-surface-2">
-              <span aria-hidden>{s.icon}</span>{t(s.label)}
+              <SportIcon sport={s.icon} className="text-muted" />{t(s.label)}
               {!s.ready && <span className="ml-auto rounded bg-accent-soft px-1.5 py-px text-[10px] font-semibold text-accent">{t("Soon")}</span>}
             </Link>
           </li>

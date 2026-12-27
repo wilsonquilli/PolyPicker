@@ -1,6 +1,7 @@
 """Value-finder math: expected value, Kelly, settlement, no-vig, prop probabilities, summaries."""
 
 import polars as pl
+import pytest
 
 from polypicker.ml.value import american_to_decimal, ev, kelly, no_vig, prop_probs, settle, summarize
 
@@ -33,3 +34,35 @@ def test_summarize_buckets():
     s = {b["min_ev"]: b for b in summarize(bets)}
     assert s[0.0]["bets"] == 3 and s[0.0]["units_flat"] == 1.5 and s[0.03]["bets"] == 2 and s[0.10]["bets"] == 1
     assert s[0.0]["beat_close_rate"] == 0.5 and s[0.10]["avg_clv_prob"] is None
+
+
+@pytest.fixture(scope="module")
+def client():
+    try:
+        from sqlalchemy import text
+        from polypicker.db.session import api_engine
+        with api_engine().connect() as c:
+            c.execute(text("SELECT label, ev_lo, clv_price FROM value_picks LIMIT 1"))
+    except Exception as e:  # noqa: BLE001
+        pytest.skip(f"database unavailable or not migrated: {e}")
+    from fastapi.testclient import TestClient
+    from polypicker.api.main import app
+    return TestClient(app)
+
+
+@pytest.mark.db
+def test_value_endpoints_carry_labels_and_evidence(client):
+    picks = client.get("/api/v1/value/nba").json()["data"]
+    for p in picks:
+        assert p["label"] in (None, "value", "marginal", "no_edge", "insufficient")
+        if p["label"] == "value":
+            assert p["ev_lo"] > 0                       # "value" means the edge survives beta's lower bound
+        if p["ev_lo"] is not None:
+            assert p["ev_lo"] <= p["ev"] + 1e-9
+    rec = client.get("/api/v1/value/nba/record").json()["data"]
+    for e in rec["evidence"]:
+        assert e["market"] in ("winners", "props")
+        if e["roi"]:
+            assert e["roi"]["lo"] <= e["roi"]["mean"] <= e["roi"]["hi"]
+            assert 0 <= e["roi"]["p_value"] <= 1 and 0 <= e["roi"]["p_bh"] <= 1
+    assert all(b["market"] in ("winners", "props") for b in rec["backtests"])

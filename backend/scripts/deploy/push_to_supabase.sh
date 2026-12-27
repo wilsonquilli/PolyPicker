@@ -43,9 +43,15 @@ echo "1/5 compacting superseded forecast revisions..."
 
 DUMP="$(mktemp -t polypicker-dump).pgdump"
 trap 'rm -f "$DUMP"' EXIT
-echo "2/5 dumping local database (without nba_lineup_possessions rows)..."
-docker compose exec -T db pg_dump -U polypicker -d polypicker -Fc --no-owner --no-privileges \
-  --exclude-table-data=nba_lineup_possessions > "$DUMP"
+# Tables kept local: their structure is uploaded, their rows are not. nba_lineup_possessions is training-only;
+# the rest are research feeds no model, page or API route reads (see research_feeds in polypicker/config.py, off
+# on the hosted jobs). ~58 MB of the upload.
+LOCAL_ONLY="nba_lineup_possessions soccer_fpl_player_games soccer_fpl_players nfl_ngs_weekly nfl_depth_charts nfl_ftn_team_games nfl_game_officials"
+EXCLUDES=""
+for t in $LOCAL_ONLY; do EXCLUDES="$EXCLUDES --exclude-table-data=$t"; done
+echo "2/5 dumping local database (without rows of: $LOCAL_ONLY)..."
+# shellcheck disable=SC2086
+docker compose exec -T db pg_dump -U polypicker -d polypicker -Fc --no-owner --no-privileges $EXCLUDES > "$DUMP"
 echo "    dump: $(du -h "$DUMP" | cut -f1)"
 
 echo "3/5 restoring into Supabase (this replaces existing PolyPicker tables there; a few minutes)..."

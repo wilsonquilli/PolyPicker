@@ -20,14 +20,14 @@ from __future__ import annotations
 import math
 from datetime import datetime, timezone
 
-from scipy.stats import norm
 from sqlalchemy import Connection
 
+from polypicker import pricing
 from polypicker.api.deps import q
 from polypicker.api.queries import headlines as nba_headlines
 from polypicker.api.routers.nfl import headlines as nfl_headlines
 from polypicker.api.routers.soccer import headlines as soccer_headlines
-from polypicker.combos import NFL_MARKET_SIGMA, _leg_result, combo_status
+from polypicker.combos import _leg_result, combo_status, nfl_market_p
 from polypicker.soccer.leagues import BY_COMPETITION
 
 MAX_LEGS = 12
@@ -83,7 +83,10 @@ def parse_american(raw: str | None) -> int | None:
 
 
 def american_to_decimal(a: int) -> float:
-    return 1 + (a / 100 if a > 0 else 100 / -a)
+    d = pricing.american_to_decimal(a)
+    if d is None:
+        raise LegError("American odds are +100 or more, or -100 or less.")
+    return d
 
 
 def american_from_p(p: float) -> int | None:
@@ -126,6 +129,12 @@ def score(legs: list[dict], odds: int | None) -> dict:
     if value is not None:
         verdict = "good" if value >= VALUE_UP else "bad" if value <= VALUE_DOWN else "fair"
 
+    # what a sportsbook would pay if every leg is priced there: prod(d_i), and the house edge that compounds into it,
+    # 1 - prod(p_i d_i) = 1 - prod(1 / S_i) with proportional no-vig p_i (independent legs: one leg per game)
+    booked = live and all(x.get("book_decimal") and x.get("book_booksum") for x in live)
+    book_payout = math.prod(x["book_decimal"] for x in live) if booked else None
+    book_margin = 1 - math.prod(1 / x["book_booksum"] for x in live) if booked else None
+
     open_legs = [x for x in live if x["result"] is None]
     weakest = min(open_legs, key=lambda x: x["p_model"]) if len(live) >= 2 and open_legs else None
     return {
@@ -135,9 +144,13 @@ def score(legs: list[dict], odds: int | None) -> dict:
         "book_odds": odds, "book_implied": round(1 / decimal, 4) if decimal else None,
         "ev": round(ev, 4) if ev is not None else None, "edge": round(edge, 4) if edge is not None else None,
         "value_basis": basis, "verdict": verdict,
-        # $1 returns: at the user's odds if given, else at the market's margin-free price, else at our fair odds
-        "payout": round(decimal if decimal else (1 / p_mkt if p_mkt else 1 / p_pre), 2) if p_pre > 0 else None,
-        "payout_basis": "odds" if decimal else "market" if p_mkt else "model",
+        # $1 returns: at the user's odds if given, else at a sportsbook's own prices (margin compounded), else at the
+        # market's margin-free price (more than a book pays), else at our fair odds
+        "payout": round(decimal if decimal else book_payout if book_payout else (1 / p_mkt if p_mkt else 1 / p_pre), 2)
+                  if p_pre > 0 else None,
+        "payout_basis": "odds" if decimal else "book" if book_payout else "market" if p_mkt else "model",
+        "book_payout": round(book_payout, 2) if book_payout else None,
+        "compounded_margin": round(book_margin, 4) if book_margin is not None else None,
         "grade": "F" if dead else _letter(p_pre, value),
         "weakest": ({"key": weakest["key"], "p_model": weakest["p_model"],
                      "chance_without": round(p_pre / weakest["p_model"], 6)} if weakest else None),
@@ -164,9 +177,10 @@ def _probs_nba(conn: Connection, ids: list[int]) -> dict[int, dict]:
     heads = nba_headlines(conn, ids)
     pm = {r["game_id"]: r["p"] for r in q(conn, """SELECT game_id, coalesce(p_home_live, p_home_pregame) p FROM polymarket_nba
                                                   WHERE game_id = ANY(:ids)""", ids=ids) if r["p"] is not None}
-    book = {r["game_id"]: r["p_home"] for r in q(conn, """SELECT DISTINCT ON (game_id) game_id, p_home FROM nba_odds
-                                                         WHERE game_id = ANY(:ids) AND p_home IS NOT NULL
-                                                         ORDER BY game_id, fetched_at DESC""", ids=ids)}
+    book_rows = {r["game_id"]: r for r in q(conn, """SELECT DISTINCT ON (game_id) game_id, p_home, home_ml, away_ml FROM nba_odds
+                                                    WHERE game_id = ANY(:ids) AND p_home IS NOT NULL
+                                                    ORDER BY game_id, fetched_at DESC""", ids=ids)}
+    book = {gid: r["p_home"] for gid, r in book_rows.items()}
     out = {}
     for g in games:
         h = heads.get(g["game_id"])
@@ -176,24 +190,26 @@ def _probs_nba(conn: Connection, ids: list[int]) -> dict[int, dict]:
         out[g["game_id"]] = {**g, "league": None, "p": {"home": h["p_home_win"], "away": 1 - h["p_home_win"]},
                              "mkt": {"home": mk, "away": 1 - mk} if mk is not None else None,
                              "market_source": "Polymarket" if g["game_id"] in pm else "Sportsbook" if mk is not None else None,
-                             **_fresh(h)}
+                             "book": _book_prices(book_rows.get(g["game_id"]), ("home", "away")), **_fresh(h)}
     return out
 
 
 def _probs_nfl(conn: Connection, ids: list[int]) -> dict[int, dict]:
     games = q(conn, """SELECT game_id, kickoff_utc AS tipoff_utc, home_team_id, away_team_id, status, home_score, away_score,
-                              market_spread_home FROM nfl_games WHERE game_id = ANY(:ids)""", ids=ids)
+                              market_spread_home, market_home_ml AS home_ml, market_away_ml AS away_ml
+                       FROM nfl_games WHERE game_id = ANY(:ids)""", ids=ids)
     heads = nfl_headlines(conn, ids)
     out = {}
     for g in games:
         h = heads.get(g["game_id"])
         if not h:
             continue
-        s = g.pop("market_spread_home")
-        mk = float(norm.sf(0, s, NFL_MARKET_SIGMA)) if s is not None else None
+        hml, aml = g.pop("home_ml"), g.pop("away_ml")
+        g["book"] = _book_prices({"home_ml": hml, "away_ml": aml}, ("home", "away"))
+        mk, source = nfl_market_p(g.pop("market_spread_home"), hml, aml)
         out[g["game_id"]] = {**g, "league": None, "p": {"home": h["p_home_win"], "away": 1 - h["p_home_win"]},
                              "mkt": {"home": mk, "away": 1 - mk} if mk is not None else None,
-                             "market_source": "Betting spread" if mk is not None else None, **_fresh(h)}
+                             "market_source": source, **_fresh(h)}
     return out
 
 
@@ -202,6 +218,10 @@ def _probs_soccer(conn: Connection, ids: list[int]) -> dict[int, dict]:
                               home_score_90, away_score_90, competition FROM soccer_games WHERE game_id = ANY(:ids)""", ids=ids)
     heads = soccer_headlines(conn, ids)
     odds = {r["game_id"]: r for r in q(conn, "SELECT game_id, p_home, p_draw, p_away FROM soccer_odds WHERE game_id = ANY(:ids)", ids=ids)}
+    snaps = {r["game_id"]: r for r in q(conn, """
+        SELECT DISTINCT ON (game_id) game_id, provider, home_dec, draw_dec, away_dec FROM soccer_odds_snapshots
+        WHERE game_id = ANY(:ids) AND provider NOT IN ('Betfair', 'Matchbook')
+        ORDER BY game_id, (provider = 'Pinnacle') DESC, fetched_at DESC""", ids=ids)}
     out = {}
     for g in games:
         h = heads.get(g["game_id"])
@@ -212,8 +232,23 @@ def _probs_soccer(conn: Connection, ids: list[int]) -> dict[int, dict]:
         out[g["game_id"]] = {**g, "league": lg.slug,
                              "p": {"home": h["p_home"], "draw": h.get("p_draw", 0.0), "away": h.get("p_away", 0.0)},
                              "mkt": {"home": o["p_home"], "draw": o["p_draw"], "away": o["p_away"]} if o else None,
-                             "market_source": "Sportsbooks" if o else None, **_fresh(h)}
+                             "market_source": "Sportsbooks" if o else None,
+                             "book": _book_prices(snaps.get(g["game_id"]), ("home", "draw", "away")), **_fresh(h)}
     return out
+
+
+def _book_prices(row: dict | None, picks: tuple[str, ...]) -> dict | None:
+    """{pick: decimal} at one real sportsbook plus the market's booksum S, or None. Accepts American moneylines
+    (``home_ml`` / ``away_ml``) or decimals (``home_dec`` ...)."""
+    if not row:
+        return None
+    d = {}
+    for p in picks:
+        v = pricing.american_to_decimal(row.get(f"{p}_ml")) if f"{p}_ml" in row else row.get(f"{p}_dec")
+        if v is None or v <= 1:
+            return None
+        d[p] = float(v)
+    return {"decimal": d, "booksum": pricing.booksum(list(d.values())), "provider": row.get("provider")}
 
 
 def _fresh(h: dict) -> dict:
@@ -251,6 +286,8 @@ def lookup(conn: Connection, legs: list[tuple[str, int, str]]) -> tuple[list[dic
             "p_model": round(g["p"][pick], 4),
             "p_market": round(g["mkt"][pick], 4) if g["mkt"] and g["mkt"].get(pick) is not None else None,
             "market_source": g["market_source"],
+            "book_decimal": round(g["book"]["decimal"][pick], 4) if g.get("book") else None,
+            "book_booksum": round(g["book"]["booksum"], 5) if g.get("book") else None,
             "published_at": g.get("published_at"), "checked_at": g.get("checked_at"), "odds_at": g.get("odds_at"),
             "href": f"/soccer/{g['league']}/games/{gid}" if sport == "soccer" else f"/{sport}/games/{gid}",
         })

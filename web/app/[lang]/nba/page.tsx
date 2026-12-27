@@ -59,7 +59,6 @@ async function Slate({ searchParams }: { searchParams: SP }) {
       <section>
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-accent">NBA</p>
             <h1 className="text-2xl font-bold tracking-tight">{heading}</h1>
           </div>
           {(view === "today" || view === "tomorrow" || sp.date) && (
@@ -194,7 +193,7 @@ async function ConfidentList({ games }: { games: GameSummary[] }) {
           const opp = p.favorite === "home" ? g.away : g.home;
           return (
             <li key={g.game_id}>
-              <Link href={`/nba/games/${g.game_id}`} className="flex items-center gap-3 py-2.5 hover:opacity-80">
+              <Link href={`/nba/games/${g.game_id}`} className="flex items-center gap-3 py-2.5 transition-colors hover:text-accent">
                 <TeamBadge abbr={fav.abbreviation} size={30} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{fav.name} <span className="text-muted">{p.favorite === "home" ? "vs" : "@"} {opp.abbreviation}</span></div>

@@ -8,6 +8,7 @@ import { useT } from "@/components/i18n";
 import { LeagueFlag } from "@/components/LeagueFlag";
 import { TeamBadge } from "@/components/ui";
 import { teamCss, SOCCER_LEAGUES, LEAGUE_SLUGS, type LeagueSlug } from "@/lib/soccer";
+import { Icon, SportIcon } from "@/components/icons";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
 const RECENT_KEY = "pp-recent-search";
@@ -23,7 +24,7 @@ const subscribe = (l: () => void) => { listeners.add(l); return () => { listener
 const useOpen = () => useSyncExternalStore(subscribe, () => open, () => false);
 
 const SPORT_META: Record<Sport, { label: string; icon: string }> = {
-  nba: { label: "NBA", icon: "🏀" }, nfl: { label: "NFL", icon: "🏈" }, soccer: { label: "Soccer", icon: "⚽" },
+  nba: { label: "NBA", icon: "nba" }, nfl: { label: "NFL", icon: "nfl" }, soccer: { label: "Soccer", icon: "soccer" },
 };
 
 function readRecent(): Result[] {
@@ -155,7 +156,7 @@ function Palette() {
               <li key={g.sport} role="presentation">
                 {term.length >= 2 && (
                   <p className="flex items-center gap-1.5 px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-faint">
-                    <span aria-hidden>{SPORT_META[g.sport].icon}</span>{t(SPORT_META[g.sport].label)}
+                    <SportIcon sport={g.sport} />{t(SPORT_META[g.sport].label)}
                   </p>
                 )}
                 <ul role="presentation">
@@ -202,8 +203,8 @@ function ResultIcon({ r }: { r: Result }) {
 function QuickLinks({ onPick }: { onPick: () => void }) {
   const t = useT();
   const links = [
-    { href: "/nba", label: "NBA · Today", icon: "🏀" }, { href: "/nfl", label: "NFL · This week", icon: "🏈" },
-    { href: "/nba/value", label: "NBA value finder", icon: "💡" }, { href: "/nba/accuracy", label: "NBA accuracy", icon: "🎯" },
+    { href: "/nba", label: "NBA · Today", icon: "basketball" as const }, { href: "/nfl", label: "NFL · This week", icon: "football" as const },
+    { href: "/nba/value", label: "NBA value finder", icon: "value" as const }, { href: "/nba/accuracy", label: "NBA accuracy", icon: "target" as const },
   ];
   return (
     <div className="flex flex-col gap-3 px-1 pb-2 pt-3">
@@ -211,7 +212,7 @@ function QuickLinks({ onPick }: { onPick: () => void }) {
       <div className="grid grid-cols-2 gap-1.5 px-1">
         {links.map((l) => (
           <Link key={l.href} href={l.href} onClick={onPick} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2.5 text-sm hover:bg-surface-2">
-            <span aria-hidden>{l.icon}</span><span className="truncate">{t(l.label)}</span>
+            <Icon name={l.icon} className="text-muted" /><span className="truncate">{t(l.label)}</span>
           </Link>
         ))}
       </div>

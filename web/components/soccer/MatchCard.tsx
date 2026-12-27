@@ -48,7 +48,7 @@ export async function MatchCard({ game }: { game: SoccerGame }) {
   const stage = stageText(game, t);
   const extra = final ? decidedText(game, t) : null;
   const chip = (k: "home" | "draw" | "away", label: string, v: number) => (
-    <div className={`flex flex-col items-center rounded-lg px-2 py-1 ${pick === k ? (strong ? "bg-accent text-accent-fg" : "bg-surface-2 ring-1 ring-inset ring-accent/50") : "bg-surface-2"}`}>
+    <div className={`flex flex-col items-center rounded-lg px-2 py-1 ${pick === k ? (strong ? "bg-accent-solid text-accent-fg" : "bg-surface-2 ring-1 ring-inset ring-accent/50") : "bg-surface-2"}`}>
       <span className={`text-[10px] font-medium ${pick === k && strong ? "opacity-90" : "text-muted"}`}>{label}</span>
       <span className="tabular text-sm font-bold">{Math.round(v * 100)}%</span>
     </div>

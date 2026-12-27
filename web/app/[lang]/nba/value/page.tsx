@@ -15,10 +15,13 @@ interface Pick {
   id: number; game_id: number; market: string; player_id: number | null; player_name: string | null; side: string; line: number | null;
   our_p: number; price_dec: number; price_american: string | null; book: string; ev: number; kelly: number;
   flagged_price_dec: number; tipoff_utc: string; home: string; away: string; player_team: string | null;
+  label: "value" | "marginal" | "no_edge" | "insufficient" | null; ev_lo: number | null;
 }
+interface Evidence { market: string; label: string; n: number; roi: { mean: number; lo: number; hi: number; p_value: number; p_bh?: number } | null }
 interface Bucket { min_ev: number; bets: number; win_rate?: number | null; roi_flat?: number; units_flat?: number; avg_ev?: number; avg_clv_prob?: number | null; beat_close_rate?: number | null }
 interface Record_ {
   live: { market: string; n: number; win_rate: number | null; units: number; roi: number; avg_clv: number | null; beat_close_rate: number | null }[];
+  evidence?: Evidence[];
   recent: { game_id: number; market: string; player_name: string | null; side: string; line: number | null; price_american: string | null; book: string;
     ev: number; result: string; profit: number; beat_close: boolean | null; game_date_et: string; home: string; away: string }[];
   backtests: { market: string; season: number; created_at: string; report: { priced_at: string; forecast: string; buckets: Bucket[]; games?: number; props_priced?: number } }[];
@@ -39,7 +42,6 @@ export default async function ValuePage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-accent">{t("NBA · Value finder")}</p>
         <h1 className="text-2xl font-bold tracking-tight">{t("Where our numbers beat the price")}</h1>
         <p className="mt-1 max-w-3xl text-sm text-muted">{t("A bet has value when PolyPicker’s probability is higher than the price implies. Expected value (EV) is the average profit per $1 staked if our probability is right. We record every pick at the price we saw and check afterwards whether the market moved our way (closing-line value), the best long-run test of a real edge.")}</p>
       </div>
@@ -71,10 +73,14 @@ async function Body() {
         <SectionTitle>{t("Track record (published picks)")}</SectionTitle>
         {!rec?.live.length ? <p className="text-sm text-muted">{t("Published picks are graded after each game. The record starts building with the next slate.")}</p> : (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {rec.live.map((l) => (
-              <StatTile key={l.market} label={l.market === "winners" ? t("Winners") : t("Props")} value={signedPct(l.roi)}
-                sub={t("{n} bets · {u} units · beat close {p}", { n: l.n, u: `${l.units >= 0 ? "+" : ""}${l.units.toFixed(1)}`, p: pct(l.beat_close_rate, 0) })} />
-            ))}
+            {rec.live.map((l) => {
+              const ev = rec.evidence?.find((e) => e.market === l.market && e.label === "all")?.roi;
+              return (
+                <StatTile key={l.market} label={l.market === "winners" ? t("Winners") : t("Props")} value={signedPct(l.roi)}
+                  sub={<>{t("{n} bets · {u} units · beat close {p}", { n: l.n, u: `${l.units >= 0 ? "+" : ""}${l.units.toFixed(1)}`, p: pct(l.beat_close_rate, 0) })}
+                    {ev && <span className="block">{t("95% range {lo} to {hi}", { lo: signedPct(ev.lo, 0), hi: signedPct(ev.hi, 0) })}{ev.lo <= 0 && ev.hi >= 0 ? ` · ${t("not yet distinguishable from luck")}` : ""}</span>}</>} />
+              );
+            })}
           </div>
         )}
         {rec && rec.recent.length > 0 && (
@@ -132,7 +138,7 @@ async function PickTable({ title, picks }: { title: string; picks: Pick[] }) {
       <div className="px-5 pt-4 text-sm font-semibold">{title}</div>
       <table className="tabular w-full whitespace-nowrap text-sm">
         <thead><tr className="text-[11px] uppercase tracking-wide text-muted">
-          {["Game", "Bet", "Our chance", "Best price", "EV", "Stake*"].map((h) => <th key={h} className="px-3 py-2 text-left font-semibold first:pl-5">{keyed(t, `col:${h}`, h)}</th>)}
+          {["Game", "Bet", "Our chance", "Best price", "EV", "Edge", "Stake*"].map((h) => <th key={h} className="px-3 py-2 text-left font-semibold first:pl-5">{keyed(t, `col:${h}`, h)}</th>)}
         </tr></thead>
         <tbody>{picks.map((p) => (
           <tr key={p.id} className="border-t border-line">
@@ -146,10 +152,18 @@ async function PickTable({ title, picks }: { title: string; picks: Pick[] }) {
             <td className="px-3">{pct(p.our_p)}</td>
             <td className="px-3">{p.price_american} <span className="text-[11px] text-muted">{p.book}</span></td>
             <td className="px-3 font-semibold text-win">{signedPct(p.ev)}</td>
+            <td className="px-3"><EdgePill label={p.label} t={t} /></td>
             <td className="px-3">{pct(p.kelly)}</td>
           </tr>))}</tbody>
       </table>
-      <p className="px-5 py-3 text-[11px] text-muted">{t("*Suggested stake as a share of bankroll (quarter-Kelly). Prices move; check the book before betting. Props use a blend of our model (30%) and the market (70%), which tested better than either alone.")}</p>
+      <p className="px-5 py-3 text-[11px] text-muted">{t("*Suggested stake as a share of bankroll (quarter-Kelly). Prices move; check the book before betting. Our chance is shrunk toward the market by how often our past disagreements with it turned out right (about 20% for props). “Edge holds” means the bet still has positive EV under a cautious version of that estimate; “Not proven” means it doesn’t.")}</p>
     </Card>
   );
+}
+
+function EdgePill({ label, t }: { label: Pick["label"]; t: T }) {
+  if (label === "value") return <Pill tone="win">{t("Edge holds")}</Pill>;
+  if (label === "marginal") return <Pill tone="warn">{t("Not proven")}</Pill>;
+  if (label === "insufficient") return <Pill>{t("Too early to tell")}</Pill>;
+  return <span className="text-muted">—</span>;
 }

@@ -51,8 +51,8 @@ async function Week({ searchParams }: { searchParams: SP }) {
       <section>
         <div className="mb-4 flex flex-col gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-accent">NFL · {t("{s} season", { s: season })}</p>
             <h1 className="text-2xl font-bold tracking-tight">{wk ? `${t(wk.label)} · ${weekRange(wk, lang)}` : t("Schedule")}</h1>
+            <p className="mt-0.5 text-sm text-muted">NFL · {t("{s} season", { s: season })}</p>
           </div>
           <WeekStrip weeks={weeks} selected={weekNum} current={current?.week} season={season} />
         </div>
@@ -162,7 +162,7 @@ async function ConfidentList({ games }: { games: NflGame[] }) {
           const opp = p.favorite === "home" ? g.away : g.home;
           return (
             <li key={g.game_id}>
-              <Link href={`/nfl/games/${g.game_id}`} className="flex items-center gap-3 py-2.5 hover:opacity-80">
+              <Link href={`/nfl/games/${g.game_id}`} className="flex items-center gap-3 py-2.5 transition-colors hover:text-accent">
                 <TeamBadge abbr={fav.abbreviation} size={30} league="nfl" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{fav.name} <span className="text-muted">{p.favorite === "home" ? "vs" : "@"} {opp.abbreviation}</span></div>

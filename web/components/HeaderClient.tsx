@@ -8,6 +8,7 @@ import { useLang, useSwitchLanguage, useT } from "@/components/i18n";
 import { LeagueFlag } from "@/components/LeagueFlag";
 import { SPORTS } from "@/lib/sports";
 import { LEAGUE_SLUGS, REGIONS, SOCCER_LEAGUES, soccerSlugOf, type LeagueSlug } from "@/lib/soccer";
+import { SportIcon } from "@/components/icons";
 
 const NBA_SECTIONS = [
   { href: "/nba", view: "today", label: "Today" },
@@ -109,7 +110,7 @@ export function CategoryNav() {
           return (
             <li key={s.prefix}>
               <Link href={s.href} aria-current={active ? "page" : undefined} className={`${pill(active)} font-semibold`}>
-                <span aria-hidden>{s.icon}</span>{t(s.label)}
+                <SportIcon sport={s.icon} />{t(s.label)}
                 {!s.ready && <span className="rounded bg-accent-soft px-1.5 py-px text-[10px] font-semibold text-accent">{t("Soon")}</span>}
               </Link>
             </li>

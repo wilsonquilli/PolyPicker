@@ -11,9 +11,9 @@ import { lastUpdated, type Freshness, type GameStatus, type GameSummary } from "
 export type LeagueKey = "nba" | "nfl" | LeagueSlug;
 
 export const LEAGUES: Record<LeagueKey, { label: string; sport: string; icon: string; href: string }> = {
-  nba: { label: "NBA", sport: "Basketball", icon: "🏀", href: "/nba" },
-  nfl: { label: "NFL", sport: "Football", icon: "🏈", href: "/nfl" },
-  ...(Object.fromEntries(Object.values(SOCCER_LEAGUES).map((l) => [l.slug, { label: l.name, sport: "Soccer", icon: "⚽", href: `/soccer/${l.slug}` }])) as
+  nba: { label: "NBA", sport: "Basketball", icon: "nba", href: "/nba" },
+  nfl: { label: "NFL", sport: "Football", icon: "nfl", href: "/nfl" },
+  ...(Object.fromEntries(Object.values(SOCCER_LEAGUES).map((l) => [l.slug, { label: l.name, sport: "Soccer", icon: "soccer", href: `/soccer/${l.slug}` }])) as
     Record<LeagueSlug, { label: string; sport: string; icon: string; href: string }>),
 };
 

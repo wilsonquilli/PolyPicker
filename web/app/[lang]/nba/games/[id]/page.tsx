@@ -239,7 +239,7 @@ async function HeadlineOdds({ g, p }: { g: GameDetail; p: GamePredictions }) {
 function OutcomeRow({ side, prob, proj, outcome, final, t }: { side: GameSide; prob: number; proj?: number; outcome: Outcome | null; final: boolean; t: T }) {
   return (
     <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-6 border-b border-line px-5 py-3.5 last:border-0">
-      <Link href={`/nba/teams/${side.abbreviation}`} className="flex items-center gap-3 hover:opacity-80">
+      <Link href={`/nba/teams/${side.abbreviation}`} className="flex items-center gap-3 transition-colors hover:text-accent">
         <TeamBadge abbr={side.abbreviation} size={36} />
         <div>
           <div className="font-semibold">{side.full_name}</div>

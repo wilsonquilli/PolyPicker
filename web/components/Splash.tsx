@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-const MIN_MS = 900;         
+const MIN_MS = 400;         // long enough to read as intentional, short enough not to delay the page
 const MIN_MS_INSTALLED = 400; 
 const FADE_MS = 380;
 let seenAtLoad = false;

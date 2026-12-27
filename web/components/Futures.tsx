@@ -7,6 +7,7 @@ import type { T } from "@/lib/i18n";
 import { getLang, getT } from "@/lib/i18n/server";
 import { LEAGUES, type LeagueKey } from "@/lib/home";
 import { SOCCER_LEAGUES, teamCss, type LeagueSlug } from "@/lib/soccer";
+import { Icon, SportIcon } from "@/components/icons";
 
 /** Championship forecasts from `GET /futures` (built by `polypicker futures`). */
 interface FutureTeam {
@@ -56,7 +57,6 @@ export async function Futures() {
     <section aria-labelledby="futures-h" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-accent">{t("Season forecasts")}</p>
           <h2 id="futures-h" className="text-xl font-bold tracking-tight sm:text-2xl">{t("Who wins it all?")}</h2>
           <p className="mt-0.5 max-w-2xl text-sm text-muted">
             {t("Our game models play out the rest of every season thousands of times. A team’s chance is the share of those seasons it wins.")}
@@ -82,9 +82,9 @@ function SoccerRow({ title, items, cols, t }: { title: string; items: Future[]; 
   if (!items.length) return null;
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="mt-2 flex items-center gap-2 text-sm font-semibold"><span aria-hidden>⚽</span> {title}</h3>
+      <h3 className="mt-2 flex items-center gap-2 text-sm font-semibold"><SportIcon sport="soccer" className="text-muted" />{title}</h3>
       {/* Phones: swipe through competitions; wider screens: a grid. */}
-      <ul className={`no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 ${cols}`}>
+      <ul className={`no-scrollbar -mx-4 flex scroll-px-4 snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 ${cols}`}>
         {items.map((f) => (
           <li key={f.competition} className="w-[85%] shrink-0 snap-start sm:w-auto sm:min-w-0">
             <SoccerCard f={f} t={t} />
@@ -96,8 +96,8 @@ function SoccerRow({ title, items, cols, t }: { title: string; items: Future[]; 
 }
 
 function StatusPill({ f, t }: { f: Future; t: T }) {
-  if (f.status === "decided") return <span className="rounded-full bg-win/15 px-2 py-0.5 text-[11px] font-bold text-win">🏆 {t("Champions")}</span>;
-  if (f.status === "clinched") return <span className="rounded-full bg-win/15 px-2 py-0.5 text-[11px] font-bold text-win">🏆 {t("Title clinched")}</span>;
+  if (f.status === "decided") return <span className="rounded-full bg-win/15 px-2 py-0.5 inline-flex items-center gap-1 text-[11px] font-bold text-win"><Icon name="trophy" size={12} />{t("Champions")}</span>;
+  if (f.status === "clinched") return <span className="rounded-full bg-win/15 px-2 py-0.5 inline-flex items-center gap-1 text-[11px] font-bold text-win"><Icon name="trophy" size={12} />{t("Title clinched")}</span>;
   return null;
 }
 
@@ -107,7 +107,7 @@ function Contenders({ f, teams, max }: { f: Future; teams: FutureTeam[]; max: nu
     <ul className="flex flex-col gap-1.5">
       {teams.map((tm) => (
         <li key={tm.team_id}>
-          <Link href={teamHref(f, tm)} className="flex items-center gap-2 text-sm hover:opacity-80">
+          <Link href={teamHref(f, tm)} className="flex items-center gap-2 text-sm transition-colors hover:text-accent">
             <Badge f={f} t={tm} size={20} />
             <span className="w-28 shrink-0 truncate sm:w-32">{tm.short}</span>
             <span className="relative h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
@@ -142,14 +142,14 @@ function MajorCard({ f, t }: { f: Future; t: T }) {
     <article className="flex min-w-0 flex-col gap-4 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6">
       <header className="flex items-center justify-between gap-2 text-xs text-muted">
         <Link href={league.href} className="flex items-center gap-1.5 hover:text-ink">
-          <span aria-hidden>{league.icon}</span><span className="font-semibold text-ink">{t(league.label)}</span><span>· {f.event}</span>
+          <SportIcon sport={league.icon} /><span className="font-semibold text-ink">{t(league.label)}</span><span>· {f.event}</span>
         </Link>
         <span>{f.season_label}</span>
       </header>
       <Link href={teamHref(f, fav)} className="group flex items-center gap-4 rounded-xl bg-accent-soft p-4">
         <Badge f={f} t={fav} size={64} />
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">{t("Our pick")} · {f.title}</p>
+          <p className="text-xs font-medium text-muted">{t("Our pick")} · {f.title}</p>
           <p className="text-xl font-bold leading-tight tracking-tight group-hover:underline sm:text-2xl">{fav.name}</p>
         </div>
         <div className="shrink-0 text-right">

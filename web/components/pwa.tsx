@@ -159,7 +159,7 @@ export function InstallBanner() {
         </div>
         {platform === "android" && (
           <button onClick={async () => { if ((await install()) !== "unavailable") dismiss(); }}
-            className="rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-accent-fg">{t("Install")}</button>
+            className="rounded-xl bg-accent-solid px-3 py-2 text-sm font-semibold text-accent-fg">{t("Install")}</button>
         )}
         <button onClick={dismiss} aria-label={t("Dismiss")} className="rounded-lg p-1.5 text-muted hover:bg-surface-2">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -225,7 +225,7 @@ export function BottomNav() {
     ? (t.href === "/nfl" ? path === "/nfl" || path.startsWith("/nfl/games") || path.startsWith("/nfl/players")
       : t.href === "/more" ? path.startsWith("/more") : path.startsWith(t.href))
     : t.view ? path === "/nba" && view === t.view
-      : t.href === "/more" ? ["/more", "/bets", "/nba/teams", "/nba/value", "/nba/accuracy", "/nba/players", "/methodology", "/install"].some((p) => path.startsWith(p))
+      : t.href === "/more" ? ["/more", "/nba/teams", "/nba/value", "/nba/accuracy", "/nba/players", "/methodology", "/install"].some((p) => path.startsWith(p))
         : path.startsWith(t.href);
   return (
     <nav aria-label={tr("Primary")} className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
@@ -258,7 +258,7 @@ export function InstallButton({ className = "" }: { className?: string }) {
   if (standalone) return <p className={`text-sm font-medium text-win ${className}`}>✓ {t("You’re using the installed app.")}</p>;
   if (!available) return null;
   return (
-    <button onClick={() => install()} className={`rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg ${className}`}>
+    <button onClick={() => install()} className={`rounded-xl bg-accent-solid px-4 py-2.5 text-sm font-semibold text-accent-fg ${className}`}>
       {t("Install PolyPicker")}
     </button>
   );

@@ -28,6 +28,7 @@ from datetime import datetime, timedelta, timezone
 from scipy.stats import norm
 from sqlalchemy import Connection, text
 
+from polypicker import pricing
 from polypicker.api.deps import q
 from polypicker.api.queries import headlines as nba_headlines
 from polypicker.api.routers.nfl import headlines as nfl_headlines
@@ -47,7 +48,8 @@ GAME_TABLES = {"nba": ("games", "tipoff_utc"), "nfl": ("nfl_games", "kickoff_utc
 
 # ---------------------------------------------------------------- selection
 
-def _leg(sport: str, g: dict, pick: str, p_model: float, p_market: float | None, source: str | None, league: str | None = None) -> dict:
+def _leg(sport: str, g: dict, pick: str, p_model: float, p_market: float | None, source: str | None, league: str | None = None,
+         book_decimal: float | None = None) -> dict:
     home, away = g["home"], g["away"]
     team = home if pick == "home" else away if pick == "away" else None
     href = (f"/soccer/{league}/games/{g['game_id']}" if sport == "soccer" else f"/{sport}/games/{g['game_id']}")
@@ -55,7 +57,8 @@ def _leg(sport: str, g: dict, pick: str, p_model: float, p_market: float | None,
     return {"sport": sport, "league": league, "game_id": g["game_id"],
             "tipoff_utc": tip.isoformat() if isinstance(tip, datetime) else tip, "pick": pick,
             "team": team, "home": home, "away": away, "p_model": round(p_model, 4),
-            "p_market": round(p_market, 4) if p_market is not None else None, "market_source": source, "href": href}
+            "p_market": round(p_market, 4) if p_market is not None else None, "market_source": source,
+            "book_decimal": round(book_decimal, 4) if book_decimal else None, "href": href}
 
 
 def _combo(kind: str, legs: list[dict], n: int) -> dict | None:
@@ -64,11 +67,14 @@ def _combo(kind: str, legs: list[dict], n: int) -> dict | None:
     p_model = math.prod(x["p_model"] for x in legs)
     priced = all(x["p_market"] for x in legs)
     p_market = math.prod(x["p_market"] for x in legs) if priced else None
+    # what $1 returns if every leg wins: a sportsbook's own prices when every leg has one (their margin compounds:
+    # 3 legs at ~4.5% each cost ~12%), else market prices with the margin removed (pays more than any book would),
+    # else our own odds
+    booked = all(x.get("book_decimal") for x in legs)
+    payout = (math.prod(x["book_decimal"] for x in legs) if booked else 1 / p_market if p_market else 1 / p_model)
     return {"kind": kind, "n_legs": n, "legs": legs, "p_model": round(p_model, 4),
             "p_market": round(p_market, 4) if p_market else None,
-            # what $1 returns if every leg wins: at market prices (margin removed) when we have them, else at our own odds
-            "payout": round(1 / p_market, 2) if p_market else round(1 / p_model, 2),
-            "payout_basis": "market" if p_market else "model",
+            "payout": round(payout, 2), "payout_basis": "book" if booked else "market" if p_market else "model",
             "edge": round(p_model / p_market - 1, 4) if p_market else None}
 
 
@@ -108,7 +114,9 @@ def _two_way(sport: str, games: list[dict]) -> dict[tuple[str, int], dict | None
         for side in ("home", "away"):
             pm = g["p_home"] if side == "home" else 1 - g["p_home"]
             mk = g["p_home_mkt"] if side == "home" else (1 - g["p_home_mkt"] if g["p_home_mkt"] is not None else None)
-            sides.append(_leg(sport, g, side, pm, mk, g["market_source"]))
+            ml = g.get("ml") or {}
+            sides.append(_leg(sport, g, side, pm, mk, g["market_source"],
+                              book_decimal=pricing.american_to_decimal(ml.get(side))))
     fav = sorted(sides, key=lambda s: -s["p_model"])
     safe_pools = [[s for s in fav if s["p_model"] >= SAFE_MIN[sport]], [s for s in fav if SAFE_FLOOR <= s["p_model"] < SAFE_MIN[sport]]]
     priced = [s for s in sides if s["p_market"] is not None and s["p_market"] <= RISKY_MAX_MARKET and s["p_model"] >= 0.30]
@@ -141,21 +149,36 @@ def _nba(conn: Connection, now: datetime) -> dict:
     ids = [r["game_id"] for r in rows]
     pm = {r["game_id"]: r["p"] for r in q(conn, """SELECT game_id, coalesce(p_home_live, p_home_pregame) p FROM polymarket_nba
                                                   WHERE game_id = ANY(:ids)""", ids=ids) if r["p"] is not None}
-    book = {r["game_id"]: r["p_home"] for r in q(conn, """SELECT DISTINCT ON (game_id) game_id, p_home FROM nba_odds
-                                                         WHERE game_id = ANY(:ids) AND p_home IS NOT NULL
-                                                         ORDER BY game_id, fetched_at DESC""", ids=ids)}
+    book_rows = {r["game_id"]: r for r in q(conn, """SELECT DISTINCT ON (game_id) game_id, p_home, home_ml, away_ml FROM nba_odds
+                                                    WHERE game_id = ANY(:ids) AND p_home IS NOT NULL
+                                                    ORDER BY game_id, fetched_at DESC""", ids=ids)}
+    book = {gid: r["p_home"] for gid, r in book_rows.items()}
     t = lambda tid: {"team_id": tid, "abbr": teams[tid]["abbreviation"], "name": teams[tid]["full_name"], "short": teams[tid]["name"]}  # noqa: E731
     games = [{"game_id": r["game_id"], "tipoff_utc": r["tipoff_utc"], "home": t(r["home_team_id"]), "away": t(r["away_team_id"]),
               "p_home": heads[r["game_id"]]["p_home_win"],
               "p_home_mkt": pm.get(r["game_id"], book.get(r["game_id"])),
-              "market_source": "Polymarket" if r["game_id"] in pm else "Sportsbook" if r["game_id"] in book else None}
+              "market_source": "Polymarket" if r["game_id"] in pm else "Sportsbook" if r["game_id"] in book else None,
+              "ml": ({"home": book_rows[r["game_id"]]["home_ml"], "away": book_rows[r["game_id"]]["away_ml"]}
+                     if r["game_id"] in book_rows else None)}
              for r in rows]
     return _two_way("nba", games)
 
 
+def nfl_market_p(spread_home: float | None, home_ml: int | None, away_ml: int | None) -> tuple[float | None, str | None]:
+    """Market P(home wins): the moneyline with the margin removed when there is one (the market's own price for the
+    winner; on 2,440 NFL games 2018-26 it beat the spread-implied Normal(13.5) on log loss, which pulls favourites
+    toward 50%), else the spread through Normal(spread, 13.5)."""
+    p = pricing.devig_american_two_way(home_ml, away_ml)
+    if p is not None:
+        return p, "Moneyline"
+    if spread_home is not None:
+        return float(norm.sf(0, spread_home, NFL_MARKET_SIGMA)), "Betting spread"
+    return None, None
+
+
 def _nfl(conn: Connection, now: datetime) -> dict:
     teams = {r["team_id"]: r for r in q(conn, "SELECT team_id, abbreviation, name, full_name FROM nfl_teams")}
-    rows = _upcoming(conn, "nfl", now, 24 * 8, ", market_spread_home")
+    rows = _upcoming(conn, "nfl", now, 24 * 8, ", market_spread_home, market_home_ml, market_away_ml")
     heads = nfl_headlines(conn, [r["game_id"] for r in rows])
     t = lambda tid: {"team_id": tid, "abbr": teams[tid]["abbreviation"], "name": teams[tid]["full_name"], "short": teams[tid]["name"]}  # noqa: E731
     games = []
@@ -163,11 +186,10 @@ def _nfl(conn: Connection, now: datetime) -> dict:
         h = heads.get(r["game_id"])
         if not h:
             continue
-        spread = r["market_spread_home"]
+        p_mkt, source = nfl_market_p(r["market_spread_home"], r["market_home_ml"], r["market_away_ml"])
         games.append({"game_id": r["game_id"], "tipoff_utc": r["tipoff_utc"], "home": t(r["home_team_id"]), "away": t(r["away_team_id"]),
-                      "p_home": h["p_home_win"],
-                      "p_home_mkt": float(norm.sf(0, spread, NFL_MARKET_SIGMA)) if spread is not None else None,
-                      "market_source": "Betting spread" if spread is not None else None})
+                      "p_home": h["p_home_win"], "p_home_mkt": p_mkt, "market_source": source,
+                      "ml": {"home": r["market_home_ml"], "away": r["market_away_ml"]}})
     return _two_way("nfl", games)
 
 

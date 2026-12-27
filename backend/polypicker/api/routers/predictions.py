@@ -460,6 +460,7 @@ def value_picks(conn: Connection = Depends(get_conn)):
         SELECT v.id, v.game_id, v.market, v.player_id, pl.full_name AS player_name, v.side, v.line,
                v.last_our_p AS our_p, v.last_price_dec AS price_dec, v.last_book AS book, v.last_ev AS ev, v.kelly,
                v.price_dec AS flagged_price_dec, v.flagged_at, v.last_seen_at, g.tipoff_utc,
+               v.label, v.ev_raw, v.ev_lo, v.beta, v.fair_p,
                h.abbreviation home, a.abbreviation away, h.team_id home_id, a.team_id away_id, pt.abbreviation player_team
         FROM value_picks v JOIN games g USING (game_id)
         JOIN teams h ON h.team_id = g.home_team_id JOIN teams a ON a.team_id = g.away_team_id
@@ -469,12 +470,18 @@ def value_picks(conn: Connection = Depends(get_conn)):
                            WHERE p.player_id = v.player_id ORDER BY pg.tipoff_utc DESC LIMIT 1) pt ON TRUE
         WHERE g.status = 'scheduled' AND g.tipoff_utc > now() AND v.graded_at IS NULL
           AND v.last_seen_at > now() - interval '12 hours'
+          -- only what the latest value run re-confirmed: a pick whose price moved or whose edge vanished since is
+          -- not refreshed, and showing its old EV would be a stale price
+          AND v.last_seen_at >= (SELECT max(last_seen_at) FROM value_picks) - interval '10 minutes'
         ORDER BY v.last_ev DESC""")
     for r in rows:
         r["price_american"] = _american(r["price_dec"])
     return {"data": rows, "meta": prediction_meta(extra={
-        "note": "Informational only. Expected value uses PolyPicker's probability (props: blended 30% model / 70% market) "
-                "against the best price we found; stakes are quarter-Kelly as a share of bankroll."})}
+        "note": "Informational only. Expected value uses PolyPicker's probability after shrinking its disagreement with "
+                "the market by the share that has historically been right (beta), against the best executable price we "
+                "found (Polymarket: ask plus taker fee). label: value = still positive at beta's lower 95% bound; "
+                "marginal = positive only at the central estimate; insufficient = no fit yet. Stakes are quarter-Kelly "
+                "as a share of bankroll (research only)."})}
 
 
 @router.get("/value/nba/record")
@@ -484,16 +491,39 @@ def value_record(conn: Connection = Depends(get_conn)):
     live = q(conn, """
         SELECT CASE WHEN market = 'moneyline' THEN 'winners' ELSE 'props' END AS market, count(*) n,
                avg((result = 'win')::int) FILTER (WHERE result IN ('win','loss')) win_rate,
-               sum(profit) units, avg(profit) roi, avg(clv_prob) avg_clv, avg(beat_close::int) beat_close_rate
+               sum(profit) units, avg(profit) roi, avg(clv_prob) avg_clv, avg(clv_price) avg_clv_price,
+               avg(beat_close::int) beat_close_rate
         FROM value_picks WHERE graded_at IS NOT NULL AND result <> 'void' GROUP BY 1""")
+    # is any of it distinguishable from luck? (game-clustered bootstrap ROI / CLV, exact binomial beat-the-close)
+    from polypicker.stats import benjamini_hochberg, record_significance
+    settled = q(conn, """SELECT CASE WHEN market = 'moneyline' THEN 'winners' ELSE 'props' END AS market,
+                                coalesce(label, 'unlabelled') AS label, game_id, profit, clv_prob, beat_close
+                         FROM value_picks WHERE graded_at IS NOT NULL AND result <> 'void'""")
+    groups: dict[tuple[str, str], list[dict]] = {}
+    for r in settled:
+        groups.setdefault((r["market"], "all"), []).append(r)
+        groups.setdefault((r["market"], r["label"]), []).append(r)
+    evidence = [{"market": mk, "label": lab, **record_significance([x["profit"] for x in rs], [x["clv_prob"] for x in rs],
+                                                                    [x["beat_close"] for x in rs], [x["game_id"] for x in rs])}
+                for (mk, lab), rs in sorted(groups.items())]
+    for e, p in zip(evidence, benjamini_hochberg([(e["roi"] or {}).get("p_value") for e in evidence]), strict=True):
+        if e["roi"]:
+            e["roi"]["p_bh"] = None if p is None else round(p, 4)
+    edges = q(conn, """SELECT DISTINCT ON (market) market, created_at, report FROM value_backtests
+                       WHERE market IN ('edge_winners', 'edge_props') ORDER BY market, created_at DESC""")
     recent = q(conn, """
         SELECT v.game_id, v.market, pl.full_name player_name, v.side, v.line, v.price_dec, v.book, v.ev, v.result,
-               v.profit, v.clv_prob, v.beat_close, g.game_date_et, h.abbreviation home, a.abbreviation away
+               v.profit, v.clv_prob, v.clv_price, v.beat_close, v.label, g.game_date_et, h.abbreviation home, a.abbreviation away
         FROM value_picks v JOIN games g USING (game_id) JOIN teams h ON h.team_id = g.home_team_id
         JOIN teams a ON a.team_id = g.away_team_id LEFT JOIN players pl ON pl.player_id = v.player_id
         WHERE v.graded_at IS NOT NULL ORDER BY v.graded_at DESC, v.ev DESC LIMIT 30""")
     backtests = q(conn, """SELECT DISTINCT ON (market, season) market, season, created_at, report
-                           FROM value_backtests ORDER BY market, season, created_at DESC""")
+                           FROM value_backtests WHERE market IN ('winners', 'props')
+                           ORDER BY market, season, created_at DESC""")
     for r in recent:
         r["price_american"] = _american(r["price_dec"])
-    return {"data": {"live": live, "recent": recent, "backtests": backtests}, "meta": prediction_meta()}
+    return {"data": {"live": live, "evidence": evidence, "edge_fit": edges, "recent": recent, "backtests": backtests},
+            "meta": prediction_meta(extra={"note": "evidence: roi = mean profit per 1-unit bet with a game-clustered "
+                                                   "bootstrap 95% CI and one-sided p-value (p_bh: Benjamini-Hochberg "
+                                                   "across rows); beat_close p-value is exact binomial vs 50%. "
+                                                   "bets_needed_for_roi = sample needed to confirm the observed ROI."})}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import JSONResponse
 from sqlalchemy import Connection
 
 from polypicker.api.deps import current_season, get_conn, q
@@ -14,9 +15,15 @@ router = APIRouter(tags=["meta"])
 
 
 @router.get("/health")
-def health(conn: Connection = Depends(get_conn)):
-    q(conn, "SELECT 1")
-    return {"status": "ok"}
+def health():
+    """200 when the API can query the database, 503 otherwise (for uptime monitors and the host's health check)."""
+    from polypicker.api.deps import _engine
+    try:
+        with _engine().connect() as conn:
+            q(conn, "SELECT 1")
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "unavailable", "database": "unreachable"})
+    return {"status": "ok", "database": "ok"}
 
 
 @router.get("/status")

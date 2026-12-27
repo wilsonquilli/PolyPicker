@@ -6,3 +6,5 @@ artifacts/
 .pytest_cache/
 *.egg-info/
 archive/
+backups/
+*.dump

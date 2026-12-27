@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     # macOS desktop notification.
     alert_webhook_url: str | None = None
     alert_desktop: bool = True
+    # Research feeds stored for features not built yet and read by no model, page or API route: FPL player
+    # games/players, nflverse extras (Next Gen Stats, depth charts, FTN, officials). Keep collecting locally; set
+    # RESEARCH_FEEDS=false on the hosted jobs so they don't spend database space (scripts/deploy leaves their data out).
+    research_feeds: bool = True
 
     @field_validator("database_url", "api_database_url")
     @classmethod

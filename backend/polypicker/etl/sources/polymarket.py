@@ -119,6 +119,27 @@ def match(mk: dict, games: list[dict]) -> tuple[dict, int, int] | None:
     return None
 
 
+def home_quote(mk: dict, ih: int) -> dict:
+    """Best bid / ask of the home token. Gamma's ``bestBid`` / ``bestAsk`` quote outcome 0; outcome 1's book is
+    the mirror (its ask = 1 - outcome 0's bid), since a YES + NO pair always redeems for 1."""
+    bid, ask = _f(mk.get("bestBid")), _f(mk.get("bestAsk"))
+    if bid is None or ask is None or not 0 < bid <= ask < 1:
+        return {"best_bid": None, "best_ask": None}
+    return {"best_bid": bid, "best_ask": ask} if ih == 0 else {"best_bid": 1 - ask, "best_ask": 1 - bid}
+
+
+def taker_fee_rate(mk: dict) -> float | None:
+    """Polymarket taker fee rate (fee per share = rate * price * (1 - price), docs.polymarket.com fees page);
+    0 when fees aren't enabled, None when the schedule is one that formula doesn't describe (unknown cost)."""
+    if not mk.get("feesEnabled"):
+        return 0.0
+    fs = mk.get("feeSchedule") or {}
+    r, exp = _f(fs.get("rate")), _f(fs.get("exponent"))
+    if r is None or not 0 <= r < 1 or (exp is not None and exp != 1):
+        return None
+    return r
+
+
 def pregame_price(get: Getter, token: str, tipoff: datetime) -> tuple[float | None, datetime | None]:
     t1 = int(tipoff.timestamp())
     d = get(f"{CLOB}/prices-history", {"market": token, "startTs": t1 - 12 * 3600, "endTs": t1, "fidelity": 5})
@@ -164,6 +185,8 @@ def sync_polymarket(engine: Engine, *, backfill_since: datetime | None = None, r
                 "token_home": tokens[ih], "token_away": tokens[ia],
                 "p_home_live": None if closed or len(prices) != 2 else _f(prices[ih]),
                 "p_home_pregame": None, "pregame_at": None,
+                **({"best_bid": None, "best_ask": None} if closed else home_quote(mk, ih)),
+                "taker_fee_rate": taker_fee_rate(mk),
                 "volume_usd": _f(mk.get("volume")), "liquidity_usd": _f(mk.get("liquidity")), "closed": closed,
                 "_tipoff": g["tipoff_utc"]}
 

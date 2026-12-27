@@ -15,6 +15,7 @@ import type { Lang, T } from "@/lib/i18n";
 import { ReasonLine } from "@/components/Reasons";
 import { getLang, getT } from "@/lib/i18n/server";
 import type { GameSummary } from "@/lib/types";
+import { Icon, SportIcon } from "@/components/icons";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -110,12 +111,12 @@ async function Feed({ searchParams }: { searchParams: SP }) {
       {/* At a glance: what's on, with a jump to each section of the page. */}
       <nav aria-label={t("On this page")} className="no-scrollbar -mx-4 -mb-3 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         {live.length > 0 && <Glance href="#live-h" tone="live" icon={<span className="h-2 w-2 animate-pulse rounded-full bg-loss" />}>{t(live.length === 1 ? "{n} live game" : "{n} live games", { n: live.length })}</Glance>}
-        <Glance href="#markets-h" icon="📅">{t(todayCount === 1 ? "{n} game today" : "{n} games today", { n: todayCount })}</Glance>
-        {tomorrowCount > 0 && <Glance href="#markets-h" icon="🗓️">{t("{n} tomorrow", { n: tomorrowCount })}</Glance>}
-        <Glance href="#grader-h" icon="🧮">{t("Combo grader")}</Glance>
-        <Glance href="#combos-h" icon="🎯">{t("Combos")}</Glance>
-        <Glance href="#futures-h" icon="🏆">{t("Who wins it all?")}</Glance>
-        {recent.length > 0 && <Glance href="#recent-h" icon="✅">{t("Just finished")}</Glance>}
+        <Glance href="#markets-h" icon={<Icon name="calendar" size={14} />}>{t(todayCount === 1 ? "{n} game today" : "{n} games today", { n: todayCount })}</Glance>
+        {tomorrowCount > 0 && <Glance href="#markets-h" icon={<Icon name="calendar-next" size={14} />}>{t("{n} tomorrow", { n: tomorrowCount })}</Glance>}
+        <Glance href="#grader-h" icon={<Icon name="grader" size={14} />}>{t("Combo grader")}</Glance>
+        <Glance href="#combos-h" icon={<Icon name="combos" size={14} />}>{t("Combos")}</Glance>
+        <Glance href="#futures-h" icon={<Icon name="trophy" size={14} />}>{t("Who wins it all?")}</Glance>
+        {recent.length > 0 && <Glance href="#recent-h" icon={<Icon name="check-circle" size={14} />}>{t("Just finished")}</Glance>}
       </nav>
 
       {live.length > 0 ? (
@@ -143,7 +144,7 @@ async function Feed({ searchParams }: { searchParams: SP }) {
       {recent.length > 0 && (
         <section aria-labelledby="recent-h">
           <h2 id="recent-h" className="mb-3 text-sm font-semibold">{t("Just finished")}</h2>
-          <Carousel label={t("Just finished")} className="-mx-1 px-1 pb-1">
+          <Carousel label={t("Just finished")} className="-mx-1 scroll-px-1 px-1 pb-1">
             {recent.map((m) => <li key={m.key} className="shrink-0 snap-start"><ResultChip m={m} t={t} /></li>)}
           </Carousel>
         </section>
@@ -167,7 +168,7 @@ async function Feed({ searchParams }: { searchParams: SP }) {
               <Chip href={href("all", sort)} active={sport === "all"}>{t("All")} <Count n={upcomingAll.length} /></Chip>
               {(Object.keys(LEAGUES) as LeagueKey[]).filter((k) => k === "nba" || k === "nfl" || counts[k] > 0 || sport === k).map((k) => (
                 <Chip key={k} href={href(k, sort)} active={sport === k}>
-                  <span aria-hidden>{LEAGUES[k].icon}</span>{LEAGUES[k].label} <Count n={counts[k]} />
+                  <SportIcon sport={LEAGUES[k].icon} />{LEAGUES[k].label} <Count n={counts[k]} />
                 </Chip>
               ))}
             </nav>
@@ -212,7 +213,7 @@ function Badge({ m, side, size }: { m: Market; side: MarketSide; size: number })
 function LeagueTag({ m }: { m: Market }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5 truncate">
-      <span aria-hidden>{LEAGUES[m.league].icon}</span>
+      <SportIcon sport={LEAGUES[m.league].icon} size={13} />
       <span className="font-semibold text-ink">{LEAGUES[m.league].label}</span>
       {m.context && <span className="truncate">· {m.context}</span>}
     </span>
@@ -299,9 +300,8 @@ function Featured({ m, when, t }: { m: Market; when: string; t: T }) {
           <span className="tabular shrink-0">{when}</span>
         </div>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-accent">{t("Closest game coming up")}</p>
-          <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{isSoccer(m) ? `${m.home.name} vs ${m.away.name}` : t("{away} at {home}", { away: m.away.name, home: m.home.name })}</h2>
-          {m.projection && <p className="mt-1 text-sm text-muted">{m.projection}</p>}
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{isSoccer(m) ? `${m.home.name} vs ${m.away.name}` : t("{away} at {home}", { away: m.away.name, home: m.home.name })}</h2>
+          <p className="mt-1 text-sm text-muted">{t("Closest game coming up")}{m.projection ? ` · ${m.projection}` : ""}</p>
         </div>
         <div className={`grid gap-2 sm:gap-3 ${os.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
           {os.map((o) => {
@@ -332,12 +332,12 @@ function Strongest({ markets, when, t }: { markets: Market[]; when: (m: Market) 
             const side = m.pick === "home" ? m.home : m.pick === "away" ? m.away : null;
             return (
               <li key={m.key}>
-                <Link href={m.href} className="flex items-center gap-3 py-2.5 hover:opacity-80">
+                <Link href={m.href} className="flex items-center gap-3 py-2.5 transition-colors hover:text-accent">
                   {side ? <Badge m={m} side={side} size={30} />
                     : <span className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg bg-surface-2 text-[10px] font-bold">X</span>}
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{side ? t("{team} to win", { team: side.short }) : t("Draw")}</div>
-                    <div className="truncate text-[11px] text-muted">{LEAGUES[m.league].icon} {title(m)} · {when(m)}</div>
+                    <div className="truncate text-[11px] text-muted"><SportIcon sport={LEAGUES[m.league].icon} size={11} className="mr-1 inline-block -mt-0.5" />{title(m)} · {when(m)}</div>
                   </div>
                   <span className="tabular text-sm font-bold">{pct(m.pickP!)}</span>
                 </Link>
@@ -386,7 +386,7 @@ function ResultChip({ m, t }: { m: Market; t: T }) {
   return (
     <Link href={m.href} className="flex w-[210px] flex-col gap-1.5 rounded-xl border border-line bg-surface px-3 py-2.5 text-sm shadow-card hover:border-accent/40">
       <div className="flex items-center justify-between text-[11px] text-muted">
-        <span>{LEAGUES[m.league].icon} {LEAGUES[m.league].label}</span>
+        <span className="flex items-center gap-1"><SportIcon sport={LEAGUES[m.league].icon} size={12} />{LEAGUES[m.league].label}</span>
         <span className={`font-semibold ${right ? "text-win" : "text-loss"}`}>{right ? `✓ ${t("Pick right")}` : `✗ ${t("Pick wrong")}`}</span>
       </div>
       {[a, b].map((s) => {

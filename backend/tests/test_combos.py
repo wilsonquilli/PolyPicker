@@ -91,3 +91,23 @@ def test_combos_endpoint(client):
             assert len(c["legs"]) == c["n_legs"]
             assert len({x["game_id"] for x in c["legs"]}) == len(c["legs"])     # one leg per game
             assert c["p_model"] == pytest.approx(math.prod(x["p_model"] for x in c["legs"]), abs=1e-3)
+
+
+def test_payout_uses_book_prices_when_every_leg_has_one():
+    slate = [{**g, "ml": {"home": -400, "away": 300}} for g in SLATE]
+    c = _two_way("nba", slate)[("safe", 3)]
+    assert c["payout_basis"] == "book"
+    assert c["payout"] == pytest.approx(1.25 ** 3, abs=0.01)          # -400 -> 1.25 per leg
+    # with the margin removed the market price would pay more than any book does
+    assert c["payout"] < 1 / c["p_market"]
+    mixed = [{**g, "ml": {"home": -400, "away": 300}} if g["game_id"] != 2 else g for g in SLATE]
+    assert _two_way("nba", mixed)[("safe", 3)]["payout_basis"] == "market"
+
+
+def test_nfl_market_prefers_moneyline():
+    from polypicker.combos import nfl_market_p
+    p, src = nfl_market_p(-7.0, -350, 280)
+    assert src == "Moneyline" and p == pytest.approx((1 / (1 + 100 / 350)) / (1 / (1 + 100 / 350) + 1 / 3.8))
+    p2, src2 = nfl_market_p(7.0, None, None)
+    assert src2 == "Betting spread" and 0.5 < p2 < 0.75
+    assert nfl_market_p(None, None, None) == (None, None)

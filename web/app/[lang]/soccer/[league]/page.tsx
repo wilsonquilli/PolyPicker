@@ -77,8 +77,8 @@ async function Matches({ params, searchParams }: { params: Params; searchParams:
       <section>
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-accent">{lg.name} · {season}</p>
             <h1 className="text-2xl font-bold tracking-tight">{heading}</h1>
+            <p className="mt-0.5 text-sm text-muted">{lg.name} · {season}</p>
           </div>
           <div className="flex gap-1 self-start rounded-xl bg-surface-2 p-1 sm:self-auto">
             {tab("day", t("Match day"), lg.base)}{tab("upcoming", t("Upcoming"), `${lg.base}?view=upcoming`)}{tab("results", t("Results"), `${lg.base}?view=results`)}
@@ -170,7 +170,7 @@ async function Confident({ games }: { games: SoccerGame[] }) {
           const team = p.pick === "home" ? g.home : p.pick === "away" ? g.away : null;
           return (
             <li key={g.game_id}>
-              <Link href={`/soccer/${g.league}/games/${g.game_id}`} className="flex items-center gap-3 py-2.5 hover:opacity-80">
+              <Link href={`/soccer/${g.league}/games/${g.game_id}`} className="flex items-center gap-3 py-2.5 transition-colors hover:text-accent">
                 {team ? <SoccerBadge team={team} size={30} /> : <span className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg bg-surface-2 text-[10px] font-bold">X</span>}
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{team ? t("{team} to win", { team: team.short_name ?? team.name }) : t("Draw")}</div>

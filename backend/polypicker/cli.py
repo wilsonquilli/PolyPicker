@@ -173,6 +173,43 @@ def value_grade() -> None:
     _dump(grade_value(owner_engine()))
 
 
+@app.command("edge-fit")
+def edge_fit(force: bool = typer.Option(False, help="Refit even if the last fit is under 20 h old")) -> None:
+    """Fit how much of the model's disagreement with the market has been right (value labels; polypicker/edge.py)."""
+    from polypicker.ml.value import fit_edges
+    _dump(fit_edges(owner_engine(), force=force))
+
+
+@app.command("edge-eval")
+def edge_eval_cmd() -> None:
+    """Research: chronological comparison of value-bet rules (fixed blend vs fitted edge shrinkage) on NBA backtests."""
+    from polypicker.research.edge_eval import run
+    _dump(run(owner_engine()))
+
+
+@app.command("devig-eval")
+def devig_eval_cmd(soccer: bool = typer.Option(True, help="Include football-data.co.uk soccer prices (downloads CSVs)")) -> None:
+    """Research: which margin-removal method (proportional / additive / power / Shin / odds ratio) best predicts results."""
+    from polypicker.research.devig_eval import run
+    _dump(run(owner_engine(), soccer_seasons=range(2019, 2026) if soccer else ()))
+
+
+@app.command("kelly-sim")
+def kelly_sim_cmd(season: int = typer.Option(2026, help="Prop backtest season"),
+                  sims: int = typer.Option(2000, help="Monte Carlo / bootstrap paths")) -> None:
+    """Research: quarter / half / full Kelly on the prop backtest (historical, day bootstrap, Monte Carlo)."""
+    from polypicker.research.kelly_sim import run
+    _dump(run(owner_engine(), season=season, n_sims=sims))
+
+
+@app.command("arb-scan")
+def arb_scan_cmd(soccer: bool = typer.Option(False, help="Also scan football-data.co.uk best closing prices (downloads CSVs)")) -> None:
+    """Research: how often stored prices showed a cross-book arbitrage (mostly stale quotes; see the module notes)."""
+    from polypicker.research.arb_scan import run
+    from polypicker.research.devig_eval import soccer_rows
+    _dump(run(owner_engine(), soccer_rows(range(2019, 2026)) if soccer else None))
+
+
 @app.command("value-backtest")
 def value_backtest(season: int = typer.Option(..., help="Season start year, e.g. 2026"),
                    market: str = typer.Option("both", help="winners | props | both")) -> None:
@@ -235,7 +272,7 @@ def daily(days: int = 7, retries: int = 3) -> None:
     A live-feed outage is logged but doesn't stop grading/forecasting with the data we have."""
     ingest(retries=retries, first_season=None, only_if_changed=True)
     try:
-        sync(lookback_days=14, retries=retries)
+        sync(lookback_days=45, retries=retries)   # only unfinished games are fetched, so a gap between runs costs nothing
     except Exception as e:  # noqa: BLE001
         logging.getLogger(__name__).error("live sync failed, continuing with existing data: %s", e)
     try:
@@ -259,6 +296,7 @@ def daily(days: int = 7, retries: int = 3) -> None:
     grade()
     _step("value grade", value_grade)
     predict(days=days)
+    _step("edge fit", edge_fit)
     _step("value", value_cmd)
 
 
@@ -604,7 +642,7 @@ def soccer_daily(days: int = 10, league: str | None = typer.Option(None, "--leag
                 soccer_pinnacle(league=slug, force=False)
             except Exception as e:  # noqa: BLE001
                 log.error("Odds API soccer snapshot (%s) failed, continuing: %s", slug, e)
-    if full and "epl" in slugs:
+    if full and "epl" in slugs and get_settings().research_feeds:
         try:
             soccer_fpl(first_season=None)
         except Exception as e:  # noqa: BLE001
@@ -759,7 +797,8 @@ def run_all(full: bool | None = typer.Option(None, "--full/--quick", help="Force
     ok = _parallel({"nba": ("nba pipeline", _sport_pipeline, {"sport": "nba", "full": full}),
                     "nfl": ("nfl pipeline", _sport_pipeline, {"sport": "nfl", "full": full}),
                     "soccer": ("soccer pipeline", _sport_pipeline, {"sport": "soccer", "full": full})})
-    ok["nfl_extras"] = _step("nfl extras", nfl_extras, first_season=None)
+    if get_settings().research_feeds:
+        ok["nfl_extras"] = _step("nfl extras", nfl_extras, first_season=None)
     ok["weather"] = _step("weather", weather_cmd, sport="all", history=False)
     # New clubs (season start, cup draws) get their logo; existing ones are never re-downloaded.
     ok["logos"] = _step("soccer logos", soccer_logos, refresh=False)
@@ -893,6 +932,18 @@ def scores() -> None:
     _job_end(run, "scores", dict(done))
 
 
+@app.command("push-models")
+def push_models_cmd(dry_run: bool = typer.Option(False, help="Show what would change without writing"),
+                    remote_url: str | None = typer.Option(None, envvar="REMOTE_DATABASE_URL",
+                                                         help="Hosted DB owner URL (Supabase session pooler). Prompted if unset.")) -> None:
+    """Copy locally retrained models to the hosted database (after `train`), leaving its forecasts untouched."""
+    import getpass
+
+    from polypicker.deploy import push_models, remote_engine
+    url = remote_url or getpass.getpass("Supabase session-pooler URL (postgres owner, hidden): ").strip()
+    _dump(push_models(owner_engine(), remote_engine(url), dry_run=dry_run))
+
+
 @app.command("alerts")
 def alerts_cmd(test: bool = typer.Option(False, help="Send a test alert on every configured channel"),
                limit: int = typer.Option(20, help="How many recent errors to list")) -> None:
@@ -904,7 +955,7 @@ def alerts_cmd(test: bool = typer.Option(False, help="Send a test alert on every
         _dump({"sent": send("PolyPicker test alert", "Alerts are working: you'll get one like this when a job fails.")})
         return
     with owner_engine().connect() as c:
-        rows = c.execute(select(JobAlert).order_by(JobAlert.id.desc()).limit(limit)).scalars().all()
+        rows = c.execute(select(JobAlert).order_by(JobAlert.id.desc()).limit(limit)).all()
     _dump([{"at": r.created_at, "job": r.job, "run": r.job_run, "where": r.logger, "error": r.message} for r in rows])
 
 

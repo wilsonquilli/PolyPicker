@@ -103,6 +103,14 @@ ALTER TABLE soccer_games ADD COLUMN IF NOT EXISTS note varchar(200);
 ALTER TABLE models ADD COLUMN IF NOT EXISTS artifact_blob bytea;
 ALTER TABLE nfl_games ADD COLUMN IF NOT EXISTS market_home_ml integer;
 ALTER TABLE nfl_games ADD COLUMN IF NOT EXISTS market_away_ml integer;
+ALTER TABLE polymarket_nba ADD COLUMN IF NOT EXISTS best_bid double precision;
+ALTER TABLE polymarket_nba ADD COLUMN IF NOT EXISTS best_ask double precision;
+ALTER TABLE polymarket_nba ADD COLUMN IF NOT EXISTS taker_fee_rate double precision;
+ALTER TABLE value_picks ADD COLUMN IF NOT EXISTS label varchar(16);
+ALTER TABLE value_picks ADD COLUMN IF NOT EXISTS ev_raw double precision;
+ALTER TABLE value_picks ADD COLUMN IF NOT EXISTS ev_lo double precision;
+ALTER TABLE value_picks ADD COLUMN IF NOT EXISTS beta double precision;
+ALTER TABLE value_picks ADD COLUMN IF NOT EXISTS clv_price double precision;
 """
 
 

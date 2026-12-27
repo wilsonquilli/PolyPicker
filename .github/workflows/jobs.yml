@@ -48,6 +48,7 @@ jobs:
       ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
       FOOTBALL_DATA_API_KEY: ${{ secrets.FOOTBALL_DATA_API_KEY }}
       ALERT_DESKTOP: "false"
+      RESEARCH_FEEDS: "false"   # don't collect feeds no model reads (kept local only; see backend/polypicker/config.py)
       PP_JOB_RUN: "1"
       PYTHONUNBUFFERED: "1"
       GH_TOKEN: ${{ github.token }}
@@ -65,19 +66,29 @@ jobs:
             "2 12 * * *"|"2 18 * * *"|"2 0 * * *") job=scores-loop ;;
             *) job="${{ inputs.job }}" ;;
           esac
+          # Until the database is connected (docs/DEPLOY.md step 5), skip cleanly instead of failing every run.
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice::DATABASE_URL secret isn't set yet (docs/DEPLOY.md step 5): skipping '$job'."
+            job=skip
+          fi
           echo "job=$job" >> "$GITHUB_OUTPUT"
           echo "Running: $job"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5      # runs on Node.js 24 (v4 used the deprecated Node 20)
+        if: steps.pick.outputs.job != 'skip'
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
+        if: steps.pick.outputs.job != 'skip'
         with:
-          python-version: "3.13"
+          python-version: "3.14"   # same as the Mac venv the models are trained (pickled) in
           cache: pip
-          cache-dependency-path: backend/pyproject.toml
+          cache-dependency-path: |
+            backend/pyproject.toml
+            backend/constraints.txt
 
       - name: Install
-        run: pip install .
+        if: steps.pick.outputs.job != 'skip'
+        run: pip install . -c constraints.txt   # exact Mac versions, so the pickled models always load
 
       - name: run-all
         if: steps.pick.outputs.job == 'run-all'

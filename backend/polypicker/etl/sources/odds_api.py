@@ -38,7 +38,10 @@ def http_get(key: str) -> tuple[list[dict], dict]:
     import requests
     r = requests.get(URL, params={"apiKey": key, "markets": "h2h", "oddsFormat": "american",
                                   "bookmakers": ",".join(BOOKMAKERS)}, timeout=30)
-    r.raise_for_status()
+    if not r.ok:
+        # requests' own HTTPError message includes the full URL, and the URL carries the API key:
+        # raise without it, so the key never reaches logs, job_alerts or the alert webhook.
+        raise requests.HTTPError(f"The Odds API returned HTTP {r.status_code}", response=r)
     return r.json(), {k: r.headers.get(k) for k in ("x-requests-remaining", "x-requests-used", "x-requests-last")}
 
 

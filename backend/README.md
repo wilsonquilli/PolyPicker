@@ -155,9 +155,11 @@ Three scheduled commands cover every league. Each step logs and continues if one
 | `polypicker refresh [--sport nba\|nfl\|soccer]` | every 30 min, 17:00 to 22:30, and right before betting | Pre-game for all sports at once (~35 s): NBA injury report, lines, Polymarket/Kalshi; NFL current-season nflverse (injuries), ESPN scores, Kalshi/Polymarket/Odds API; soccer competitions with a match in the next 36 h: ESPN results/kickoffs, odds, Pinnacle snapshot. Then re-forecast + combos. Grading stays in `run-all` |
 | `polypicker scores` | every 3 min | live scores for leagues with games in progress; exits in ~1 s otherwise |
 | `polypicker train` + `backtest --season <current>` | weekly (Mon 04:00) | retrain on the newest results |
+| `polypicker push-models [--dry-run]` | after retraining (`scripts/deploy/retrain.sh` runs it) | copies models trained on the Mac to the hosted database (same ids) and matches which are active; touches nothing else. Asks for the Supabase owner URL (hidden) unless `REMOTE_DATABASE_URL` is set |
 | `polypicker alerts [--test]` | — | Job-failure alerts: every error a `run-all` / `refresh` / `scores` run logs (including inside the per-sport processes) is stored in `job_alerts`, and one alert per failed run goes to a macOS notification (`ALERT_DESKTOP`) and/or `ALERT_WEBHOOK_URL` (ntfy.sh topic, Discord or Slack webhook). Retries that recover don't alert. `--test` sends a test alert; no flag lists recent errors |
 | `polypicker nfl espn-odds [--backfill-from-season 2023]` | inside `nfl daily` | ESPN opening + closing moneylines (one book per game, 2023+) into `nfl_market_prices` source `espn`, for the line-movement record on /nfl/accuracy. The NFL model doesn't read this source |
 | `polypicker value-backtest --season <current>` | weekly, after retraining | refresh the value-finder backtests shown on /nba/value |
+| `polypicker edge-fit` | inside `run-all` (refits at most every 20 h) | edge shrinkage β behind the value labels |
 
 Each `predict` writes a new **revision** only if a game's inputs changed. Old revisions are kept.
 
@@ -176,11 +178,28 @@ Each `predict` writes a new **revision** only if a game's inputs changed. Old re
 `run-all` / `refresh` flag value bets after publishing forecasts (`polypicker value`) and settle finished ones
 (`polypicker value-grade`); `polypicker value-backtest --season N` stores an honest backtest. Prices come from
 ESPN's odds feed (every book's game lines; one book's player over/unders, opening + closing) and Polymarket.
-* EV = p × decimal odds − 1, published at ≥ +3% (and ≤ +40%, larger gaps are stale lines). Stake guide: quarter-Kelly.
-* Winners: only games whose forecast already uses a betting line. Props: 30% model / 70% no-vig market blend
-  (the stand-alone props model is overconfident; the blend beat both on the 2026-27 backtest).
-* CLV: no-vig probability of our side at close minus when flagged (same book); props whose line moved count
-  as beating the close if it moved our way. Tables: `nba_odds_books`, `nba_prop_odds`, `value_picks`, `value_backtests`.
+All odds maths lives in `polypicker/pricing.py` (conversions, margin, de-vig, EV, Kelly, arbitrage, parlay
+margin, CLV); inference helpers in `polypicker/stats.py`.
+* EV = p × decimal odds − 1 (+ P(push) for props), published at ≥ +3% (and ≤ +40%, larger gaps are stale lines).
+  Stake guide: quarter-Kelly (`polypicker kelly-sim`: quarter beat half and full Kelly on growth *and* drawdown).
+* **Edge shrinkage** (`polypicker/edge.py`, `polypicker edge-fit`, daily in `run-all`): the share β of the model's
+  disagreement with the no-vig market that has historically been right, fitted on every settled backtest side
+  (`y − m = β (p − m)`, game-clustered s.e.). Picks are priced at `p* = m + β (p − m)` and labelled `value`
+  (EV > 0 even at β's one-sided 95% lower bound), `marginal` (EV > 0 at β only) or `insufficient` (no fit; props
+  then use the old fixed 30/70 blend). 2026-12: props β ≈ 0.20 ± 0.05, winners β ≈ 0.72 ± 0.33.
+* Polymarket is priced at the **ask plus taker fee** (`rate × p × (1 − p)` per share; `best_bid`, `best_ask`,
+  `taker_fee_rate` on `polymarket_nba`), books wider than 5¢ are skipped; the mid is only the fair reference.
+* Winners: only games whose forecast already uses a betting line.
+* CLV: `clv_prob` = no-vig probability of our side at close minus when flagged (same book); `clv_price` =
+  entry / closing decimal − 1 (books only, same line); props whose line moved count as beating the close if it
+  moved our way. `/value/nba/record` adds `evidence`: ROI with a game-clustered bootstrap CI and one-sided p-value
+  (Benjamini-Hochberg across rows), exact binomial test of the beat-the-close rate vs 50%, and the bets needed.
+* The list shows only picks re-confirmed by the latest `value` run (no stale prices).
+* Research commands (nothing they compute is published): `devig-eval` (proportional vs additive / power / Shin /
+  odds-ratio on every stored price: proportional kept, no method is significantly better and proportional is
+  best on props), `edge-eval` (chronological rule comparison), `kelly-sim`, `arb-scan` (non-simultaneous prices
+  show fake arbs; same-instant snapshots show none). Full write-up: `docs/quant-audit-2026-12-21.md`.
+* Tables: `nba_odds_books`, `nba_prop_odds`, `value_picks`, `value_backtests` (also stores `edge_*` fits).
 
 ## Commands
 

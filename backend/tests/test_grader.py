@@ -55,3 +55,15 @@ def test_score_with_results():
     assert s["weakest"]["key"] == "b"        # only unsettled legs can be dropped
     dead = score([leg("a", 0.8, result="lost"), leg("b", 0.5)], None)
     assert dead["dead"] and dead["chance"] == 0 and dead["grade"] == "F"
+
+
+def test_book_payout_and_compounded_margin():
+    legs = [{**leg("a", 0.6, 0.55), "book_decimal": 1.75, "book_booksum": 1.045},
+            {**leg("b", 0.7, 0.66), "book_decimal": 1.45, "book_booksum": 1.045}]
+    s = score(legs, odds=None)
+    assert s["book_payout"] == pytest.approx(1.75 * 1.45, abs=0.01)
+    assert s["compounded_margin"] == pytest.approx(1 - (1 / 1.045) ** 2, abs=1e-4)
+    assert s["payout_basis"] == "book" and s["payout"] == s["book_payout"]
+    # a leg without a sportsbook price: no book payout, fall back to the margin-free market price
+    s2 = score([legs[0], leg("c", 0.5, 0.5)], odds=None)
+    assert s2["book_payout"] is None and s2["payout_basis"] == "market"

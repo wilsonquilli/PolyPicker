@@ -17,7 +17,7 @@ export default async function OfflinePage() {
       <p className="mt-2 text-sm text-muted">
         {t("This page hasn’t been saved on your device yet. Pages you’ve opened before are available offline, but forecasts may be out of date until you reconnect.")}
       </p>
-      <Link href="/nba" className="mt-6 inline-block rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-fg">{t("Try today’s games")}</Link>
+      <Link href="/nba" className="mt-6 inline-block rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-accent-fg">{t("Try today’s games")}</Link>
     </div>
   );
 }

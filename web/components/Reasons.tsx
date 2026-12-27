@@ -1,5 +1,6 @@
 import type { Lang, T } from "@/lib/i18n";
 import { reasonText, stance, topReason, type Reason, type ReasonTeams } from "@/lib/reasons";
+import { Icon } from "@/components/icons";
 
 type Pick = "home" | "away" | "draw" | null;
 
@@ -11,7 +12,7 @@ export function ReasonLine({ reasons, pick, teams, t, lang, className = "" }: {
   if (!text) return null;
   return (
     <p className={`flex min-w-0 items-start gap-1.5 text-[11px] leading-snug text-muted ${className}`} title={text}>
-      <span aria-hidden className="shrink-0">💡</span>
+      <Icon name="insight" size={13} className="mt-px text-faint" />
       <span className="line-clamp-2">{text}</span>
     </p>
   );
