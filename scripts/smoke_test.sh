@@ -33,10 +33,11 @@ check "Old My bets link redirects" "$WEB/bets"                     200 'PolyPick
 check "Unknown page is a 404"     "$WEB/this-page-does-not-exist"  404
 
 # Security headers on the site.
-hdrs=$(curl -sS -I -m 60 "$WEB/" | tr -d '\r')
+# Headers of the final page (after any redirect), i.e. what a browser actually gets; GET, not HEAD.
+hdrs=$(curl -sS -L -m 60 -D - -o /dev/null "$WEB/" | tr -d '\r' | awk '/^HTTP\//{block=""} {block=block $0 "\n"} END{printf "%s", block}')
 hs="x-content-type-options"; [[ "$WEB" == https://* ]] && hs="strict-transport-security $hs"   # Vercel adds HSTS on https
 for h in $hs; do
-  grep -qi "^$h:" <<<"$hdrs" && echo "ok   header $h" || { echo "FAIL header $h missing"; fail=1; }
+  grep -qi "^$h:" <<<"$hdrs" && echo "ok   header $h" || { echo "FAIL header $h missing. The site answered with:"; sed 's/^/       /' <<<"$hdrs"; fail=1; }
 done
 
 echo

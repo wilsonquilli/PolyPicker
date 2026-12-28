@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import logging
 from datetime import datetime, timedelta, timezone
 
@@ -801,7 +802,12 @@ def run_all(full: bool | None = typer.Option(None, "--full/--quick", help="Force
         ok["nfl_extras"] = _step("nfl extras", nfl_extras, first_season=None)
     ok["weather"] = _step("weather", weather_cmd, sport="all", history=False)
     # New clubs (season start, cup draws) get their logo; existing ones are never re-downloaded.
-    ok["logos"] = _step("soccer logos", soccer_logos, refresh=False)
+    # Logo files live in the repo and are committed from the Mac; on GitHub Actions a download would be thrown away
+    # with the runner (and new clubs are rare), so the hosted run-all skips it. See docs/DEPLOY.md, Known limits.
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        logging.getLogger("polypicker.schedule").info("soccer logos: skipped on GitHub Actions (run `polypicker soccer logos` on the Mac and commit)")
+    else:
+        ok["logos"] = _step("soccer logos", soccer_logos, refresh=False)
     ok["combos"] = _step("combos", combos_cmd)
     # After grading: drop superseded revisions of finished games (keeps the hosted database small).
     ok["compact"] = _step("compact", compact_cmd, dry_run=False)

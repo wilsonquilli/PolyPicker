@@ -7,7 +7,7 @@
 # database password filled in) and for a new password for the read-only API role. Nothing is echoed or saved.
 #
 # What it does: compacts old forecast revisions, dumps the local database WITHOUT the rows of
-# nba_lineup_possessions (338 MB, only used to train player ratings locally; the empty table is kept),
+# the training-only / research tables in LOCAL_ONLY (their empty tables are kept),
 # restores it into Supabase (replacing what's there), creates the read-only polypicker_api role, and
 # compares row counts. Uses the Postgres 17 tools inside the local Docker container.
 set -euo pipefail
@@ -26,8 +26,14 @@ docker compose ps --status running db >/dev/null 2>&1 || { echo "Local Postgres 
 # After the first deploy Supabase is the source of truth (the jobs write there). Refuse to overwrite forecasts that
 # only exist in Supabase unless FORCE=1.
 LATEST_SQL="SELECT coalesce(max(published_at), 'epoch') FROM predictions"
-REMOTE_LATEST=$(docker compose exec -T -e PGURL="$SUPABASE_DB_URL" db sh -c \
-  "psql \"\$PGURL\" -Atc \"SELECT CASE WHEN to_regclass('public.predictions') IS NULL THEN 'epoch' ELSE ($LATEST_SQL)::text END\"")
+# Two queries: Postgres resolves every table name before running a CASE, so an empty (first-upload) Supabase must
+# be detected before predictions is mentioned at all.
+remote_sql() { docker compose exec -T -e PGURL="$SUPABASE_DB_URL" db sh -c "psql \"\$PGURL\" -v ON_ERROR_STOP=1 -Atc \"$1\""; }
+if [[ "$(remote_sql "SELECT to_regclass('public.predictions') IS NOT NULL")" == "t" ]]; then
+  REMOTE_LATEST=$(remote_sql "$LATEST_SQL")
+else
+  REMOTE_LATEST=epoch   # nothing uploaded yet
+fi
 LOCAL_LATEST=$(docker compose exec -T db psql -U polypicker -d polypicker -Atc "$LATEST_SQL")
 if [[ "$REMOTE_LATEST" != "epoch" && "${FORCE:-0}" != "1" ]]; then
   NEWER=$(docker compose exec -T db psql -U polypicker -d polypicker -Atc "SELECT '$REMOTE_LATEST'::timestamptz > '$LOCAL_LATEST'::timestamptz")
@@ -55,8 +61,18 @@ docker compose exec -T db pg_dump -U polypicker -d polypicker -Fc --no-owner --n
 echo "    dump: $(du -h "$DUMP" | cut -f1)"
 
 echo "3/5 restoring into Supabase (this replaces existing PolyPicker tables there; a few minutes)..."
-docker compose exec -T -e PGURL="$SUPABASE_DB_URL" db sh -c \
-  'pg_restore --no-owner --no-privileges --clean --if-exists --single-transaction -d "$PGURL"' < "$DUMP"
+# pg_restore --clean can't handle a first upload (DROP TRIGGER ... ON a missing table fails even with --if-exists),
+# so drop PolyPicker's own objects ourselves (works on an empty, half-restored or full Supabase), then restore into
+# a clean slate. Only the tables in this dump are dropped; Supabase's own schemas are never touched. Both happen in
+# one transaction, so a failure leaves Supabase as it was.
+TABLES=$(docker compose exec -T db psql -U polypicker -d polypicker -Atc \
+  "SELECT string_agg(format('public.%I', tablename), ', ') FROM pg_tables WHERE schemaname = 'public'")
+RESET_SQL="DROP TABLE IF EXISTS $TABLES CASCADE; DROP FUNCTION IF EXISTS public.polypicker_reject_change() CASCADE;"
+docker compose exec -T db pg_restore --no-owner --no-privileges -f - < "$DUMP" > "$DUMP.sql"
+trap 'rm -f "$DUMP" "$DUMP.sql"' EXIT
+{ echo "SET client_min_messages = warning; SET statement_timeout = 0;"; echo "$RESET_SQL"; cat "$DUMP.sql"; } | \
+  docker compose exec -T -e PGURL="$SUPABASE_DB_URL" db sh -c \
+  'psql "$PGURL" -q -X -v ON_ERROR_STOP=1 --single-transaction -f - >/dev/null'
 
 echo "4/5 creating the read-only API role and locking Supabase's Data API roles out..."
 docker compose exec -T -e PGURL="$SUPABASE_DB_URL" -e APIPW="$API_DB_PASSWORD" db sh -c \

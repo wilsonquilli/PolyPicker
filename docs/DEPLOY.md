@@ -99,7 +99,8 @@ before retraining. Don't rely on the free plan's own backups.
 ## Known limits
 - NBA.com sometimes blocks cloud IPs (GitHub runners). If `nba sync` fails in the Actions log, NBA results and box
   scores stop updating: tell Claude and we'll add a fallback source.
-- New soccer club logos downloaded by run-all on Actions aren't committed; run `polypicker soccer logos` locally and commit when a new club appears.
+- The hosted run-all skips soccer logos (files on a GitHub runner are thrown away). When a new club appears (season
+  start, cup draws) run `cd backend && .venv/bin/polypicker soccer logos` on the Mac and commit `web/public/logos` + `web/lib/soccer-logos.json`.
 - Backtests and the /nba/value backtest tables are produced on the Mac and aren't pushed by `push-models`; the
   hosted copies keep the numbers from the first upload.
 - Supabase pauses free projects after a week with no activity; the scheduled jobs count as activity, so keep them on.

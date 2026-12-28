@@ -29,7 +29,19 @@ log = logging.getLogger(__name__)
 
 LOGO_URL = "https://a.espncdn.com/i/teamlogos/soccer/500/{id}.png"
 SIZE = 256
-REPO = Path(__file__).resolve().parents[4]            # backend/polypicker/soccer/etl/logos.py -> repo root
+
+
+def _repo_root() -> Path:
+    """The checkout holding web/: next to this file in an editable install (the Mac), else found from the working
+    directory (a plain `pip install .` puts this file in site-packages, far from the repo)."""
+    here = Path(__file__).resolve()
+    for base in (*here.parents, *Path.cwd().resolve().parents, Path.cwd().resolve()):
+        if (base / "web" / "lib").is_dir():
+            return base
+    return here.parents[4]
+
+
+REPO = _repo_root()
 LOGO_DIR = REPO / "web" / "public" / "logos" / "soccer"
 MANIFEST = REPO / "web" / "lib" / "soccer-logos.json"
 
