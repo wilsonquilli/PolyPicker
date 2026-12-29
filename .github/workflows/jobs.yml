@@ -91,14 +91,17 @@ jobs:
         run: pip install . -c constraints.txt   # exact Mac versions, so the pickled models always load
 
       - name: run-all
+        timeout-minutes: 30   # normally a few minutes; never let a stuck feed hold the runner
         if: steps.pick.outputs.job == 'run-all'
         run: polypicker run-all
 
       - name: refresh
+        timeout-minutes: 20   # normally a few minutes; never let a stuck feed hold the runner
         if: steps.pick.outputs.job == 'refresh'
         run: polypicker refresh
 
       - name: scores (once)
+        timeout-minutes: 10   # normally a few minutes; never let a stuck feed hold the runner
         if: steps.pick.outputs.job == 'scores-once'
         run: polypicker scores
 
@@ -113,10 +116,12 @@ jobs:
           done
 
       - name: compact
+        timeout-minutes: 20   # normally a few minutes; never let a stuck feed hold the runner
         if: steps.pick.outputs.job == 'compact'
         run: polypicker compact
 
       - name: archive
+        timeout-minutes: 20   # normally a few minutes; never let a stuck feed hold the runner
         if: steps.pick.outputs.job == 'archive'
         run: polypicker archive
 

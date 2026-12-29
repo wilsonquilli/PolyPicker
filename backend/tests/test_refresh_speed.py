@@ -71,3 +71,35 @@ def test_parallel_collect_matches_serial():
         seen[workers] = [g["game_id"] for g in games]
         assert src.summary["dates"] == 9
     assert seen[1] == seen[4] == [int(d.strftime("%Y%m%d")) for d in dates]
+
+
+def test_weather_rate_limit_stops_at_once(monkeypatch):
+    """A 429 must end the weather step immediately (it used to sleep ~16 min per call and stall a run for hours)."""
+    import time as _time
+
+    import pytest
+
+    from polypicker import weather
+
+    class Resp:
+        status_code = 429
+
+    calls = []
+    monkeypatch.setattr("requests.get", lambda *a, **k: calls.append(1) or Resp())
+    monkeypatch.setattr(_time, "sleep", lambda s: (_ for _ in ()).throw(AssertionError(f"slept {s}s on a 429")))
+    with pytest.raises(weather.RateLimited):
+        weather._get(weather.FORECAST, {})
+    assert len(calls) == 1
+
+    now = datetime(2026, 11, 26, 12, tzinfo=timezone.utc)
+    venues = {f"V{i}": [{"game_id": i, "kickoff_utc": now + timedelta(hours=1), "indoor": False}] for i in range(3)}
+    coords = {v: (float(i), 0.0) for i, v in enumerate(venues)}
+    tried = []
+
+    def limited(url, params):
+        tried.append(params["latitude"])
+        raise weather.RateLimited("429")
+
+    with pytest.raises(weather.RateLimited):
+        _forecast_batched([], "nfl", venues, coords, now, limited)
+    assert len(tried) == 1   # no venue-by-venue retries after a rate limit

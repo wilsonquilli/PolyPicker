@@ -42,6 +42,8 @@ const isCombo = (s: Slot): s is Combo => s.status !== "none";
 type When = (iso: string) => string;
 
 /** Server component; renders nothing if combos are unavailable, so the rest of the home page still loads. */
+const RECENT_SHOWN = 6;
+
 export async function Combos() {
   await connection();   // which games are "upcoming" depends on the request time
   const [t, lang] = await Promise.all([getT(), getLang()]);
@@ -84,7 +86,9 @@ function SportPanel({ d, t, when }: { d: { combos: Slot[]; recent: Combo[] }; t:
         <div>
           <h3 className="mb-2 text-sm font-semibold">{t("Recent combo results")}</h3>
           <Carousel label={t("Recent combo results")} className="-mx-1 scroll-px-1 px-1 pb-1">
-            {d.recent.map((c) => <li key={c.id} className="shrink-0 snap-start"><ResultCard combo={c} t={t} /></li>)}
+            {/* The newest few: all three sports' panels are in the page at once, and the full history made the home page
+                heavy enough for iOS to kill the installed app. Accuracy pages keep the complete record. */}
+            {d.recent.slice(0, RECENT_SHOWN).map((c) => <li key={c.id} className="shrink-0 snap-start"><ResultCard combo={c} t={t} /></li>)}
           </Carousel>
         </div>
       )}

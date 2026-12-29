@@ -29,6 +29,8 @@ type Sort = "soon" | "close" | "favorites";
 // Soccer: 2.25 h, a little more in cups (extra time and penalties).
 const GAME_HOURS = (k: LeagueKey) => k === "nba" ? 3 : k === "nfl" ? 4 : SOCCER_LEAGUES[k].kind === "cup" ? 2.75 : 2.25;
 
+const PAGE = 24;   // forecast cards per "page" of the home feed
+
 const SORTS: { key: Sort; label: string }[] = [
   { key: "soon", label: "Starting soon" },
   { key: "close", label: "Toss-ups" },
@@ -86,6 +88,10 @@ async function Feed({ searchParams }: { searchParams: SP }) {
   const sorted = sort === "soon" ? upcoming
     : sort === "close" ? [...upcoming].sort((a, b) => a.pickP! - b.pickP!)
     : [...upcoming].sort((a, b) => b.pickP! - a.pickP!);
+  // Render a page at a time: every upcoming game at once was ~5,000 elements and 1.5 MB of HTML, enough for iOS to
+  // kill the installed app ("A problem repeatedly occurred"). "Show more" adds PAGE more via ?show=.
+  const requested = typeof sp.show === "string" ? parseInt(sp.show, 10) : NaN;
+  const shown = Math.min(sorted.length, Number.isFinite(requested) ? Math.max(PAGE, Math.min(requested, 1000)) : PAGE);
 
   // Polymarket-style hero: the closest contest starting in the next ~day, plus the strongest picks.
   const soon = upcomingAll.filter((m) => m.date <= tomorrow);
@@ -94,10 +100,11 @@ async function Feed({ searchParams }: { searchParams: SP }) {
   const strongest = [...pool].filter((m) => m !== featured).sort((a, b) => b.pickP! - a.pickP!).slice(0, 5);
   const when = (m: Market) => whenLabel(m.tipoff, m.date, today, tomorrow, lang);
 
-  const href = (s: SportFilter, o: Sort) => {
+  const href = (s: SportFilter, o: Sort, show?: number) => {
     const q = new URLSearchParams();
     if (s !== "all") q.set("sport", s);
     if (o !== "soon") q.set("sort", o);
+    if (show) q.set("show", String(show));
     const str = q.toString();
     return str ? `/?${str}` : "/";
   };
@@ -187,7 +194,15 @@ async function Feed({ searchParams }: { searchParams: SP }) {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {sorted.map((m) => <MarketCard key={m.key} m={m} when={when(m)} t={t} lang={lang} />)}
+            {sorted.slice(0, shown).map((m) => <MarketCard key={m.key} m={m} when={when(m)} t={t} lang={lang} />)}
+          </div>
+        )}
+        {shown < sorted.length && (
+          <div className="mt-6 flex justify-center">
+            <Link href={href(sport, sort, shown + PAGE)} scroll={false}
+              className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-semibold transition-colors hover:text-accent">
+              {t("Show {n} more", { n: Math.min(PAGE, sorted.length - shown) })} <span className="font-normal text-muted">· {t("{n} left", { n: sorted.length - shown })}</span>
+            </Link>
           </div>
         )}
         {unavailable.length > 0 && <p className="mt-4 text-xs text-warn">{t("{leagues} data is unavailable right now.", { leagues: unavailable.join(", ") })}</p>}

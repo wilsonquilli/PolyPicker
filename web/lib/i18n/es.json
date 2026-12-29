@@ -1122,5 +1122,7 @@
  "Too early to tell": "Aún no se sabe",
  "95% range {lo} to {hi}": "rango del 95%: {lo} a {hi}",
  "not yet distinguishable from luck": "aún no se distingue de la suerte",
- "Reference: {code}": "Referencia: {code}"
+ "Reference: {code}": "Referencia: {code}",
+ "Show {n} more": "Mostrar {n} más",
+ "{n} left": "quedan {n}"
 }

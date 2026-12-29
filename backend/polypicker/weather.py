@@ -59,15 +59,20 @@ class GameWeather(Base):
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
-def _get(url: str, params: dict, tries: int = 5) -> dict:
+class RateLimited(Exception):
+    """Open-Meteo said 429. Its free budget is per IP and per day, and GitHub runners share IPs with everyone else, so
+    waiting rarely helps (it used to retry for ~16 min per call and kept a run going for hours). Stop the weather
+    step instead, keep what was fetched, and try again next run."""
+
+
+def _get(url: str, params: dict, tries: int = 3) -> dict:
     import requests
     for i in range(tries):
-        r = requests.get(url, params=params, timeout=60)
-        if r.status_code == 429:          # Open-Meteo's per-minute / hourly budget: wait it out
-            time.sleep(65 * (i + 1))
-            continue
+        r = requests.get(url, params=params, timeout=30)
+        if r.status_code == 429:
+            raise RateLimited("Open-Meteo rate limit (429): skipping weather until the next run")
         if r.status_code in (500, 502, 503, 504):
-            time.sleep(10 * (i + 1))
+            time.sleep(5 * (i + 1))
             continue
         r.raise_for_status()
         return r.json()
@@ -136,7 +141,16 @@ def kickoff_values(hourly: dict, kickoffs: list[datetime]) -> list[dict | None]:
 
 
 def sync_weather(engine: Engine, sport: str, *, history: bool = False, get=_get) -> dict:
-    """``history``: every past game without archive weather; otherwise games from 7 days ago to 16 days ahead."""
+    """``history``: every past game without archive weather; otherwise games from 7 days ago to 16 days ahead.
+    On an Open-Meteo rate limit it stops at once and reports it; existing weather rows stay as they were."""
+    try:
+        return _sync_weather(engine, sport, history=history, get=get)
+    except RateLimited as e:
+        log.warning("weather %s: %s", sport, e)
+        return {"sport": sport, "rate_limited": True}
+
+
+def _sync_weather(engine: Engine, sport: str, *, history: bool, get) -> dict:
     games = _games(engine, sport)
     st = locate_venues(engine, sport, games, get)
     now = datetime.now(timezone.utc)
@@ -160,6 +174,9 @@ def sync_weather(engine: Engine, sport: str, *, history: bool = False, get=_get)
         lat, lon = coords[venue]
         try:
             calls += _venue_rows(rows, sport, venue, gs, lat, lon, now, archive_end, history, get)
+        except RateLimited:
+            _save(engine, rows)   # keep what was fetched before the limit
+            raise
         except Exception as e:  # noqa: BLE001  (one venue's failure mustn't stop the rest; it's retried next run)
             log.warning("weather %s %s failed: %s", sport, venue, e)
             failed += 1
@@ -200,6 +217,8 @@ def _forecast_batched(rows: list, sport: str, by_venue: dict[str, list[dict]], c
             res = res if isinstance(res, list) else [res]
             if len(res) != len(chunk):
                 raise ValueError(f"{len(res)} results for {len(chunk)} locations")
+        except RateLimited:
+            raise
         except Exception as e:  # noqa: BLE001
             log.warning("weather %s batch failed (%s); retrying venue by venue", sport, e)
             res = []
@@ -207,6 +226,8 @@ def _forecast_batched(rows: list, sport: str, by_venue: dict[str, list[dict]], c
                 try:
                     res.append(get(FORECAST, {**params, "latitude": coords[v][0], "longitude": coords[v][1]}))
                     calls += 1
+                except RateLimited:
+                    raise
                 except Exception as e2:  # noqa: BLE001
                     log.warning("weather %s %s failed: %s", sport, v, e2)
                     res.append(None)
