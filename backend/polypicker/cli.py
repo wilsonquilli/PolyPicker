@@ -689,12 +689,31 @@ def _job_start(job: str) -> str:
 
     from polypicker import alerts
     os.environ["PP_JOB_NAME"] = job
+    if job in ("run-all", "refresh"):   # the hosted loop then knows this slot is done (a run by hand counts too)
+        _record_run(job, ok=None)
     return alerts.start_job(job)
+
+
+def _record_run(job: str, ok: bool | None) -> None:
+    """Best effort: job_runs bookkeeping must never break a job."""
+    from datetime import datetime, timezone
+
+    from polypicker import loop
+    try:
+        loop.ensure_table(owner_engine())
+        if ok is None:
+            loop.mark(owner_engine(), job, started=datetime.now(timezone.utc))
+        else:
+            loop.mark(owner_engine(), job, ok=ok)
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger("polypicker.schedule").warning("couldn't record %s in job_runs: %s", job, e)
 
 
 def _job_end(run: str, job: str, ok: dict[str, bool], optional: frozenset[str] = frozenset()) -> None:
     """One alert per job run if anything failed (steps or logged errors); never lets alerting break the job."""
     from polypicker import alerts
+    if job in ("run-all", "refresh"):
+        _record_run(job, ok=all(v for k, v in ok.items() if k not in optional))
     try:
         res = alerts.finish_job(run, job, [k for k, v in ok.items() if not v and k not in optional])
         if res:
@@ -888,39 +907,51 @@ def refresh(days: int = typer.Option(7, help="NBA forecast window (days)"),
         raise typer.Exit(1)
 
 
-def _games_in_progress() -> dict[str, int]:
-    """Games that started within a typical game length and aren't final (cheap check; no network)."""
+# A game counts as in progress from 5 minutes before its start until it's final: a feed that still says "scheduled"
+# or "live" is synced for a generous game length (overtime, extra time and penalties, weather delays), and one the
+# feed calls live is followed for up to 8 hours whatever its start time (postponed / suspended starts).
+_IN_PROGRESS = """
+    SELECT 'nba', game_id FROM games WHERE status IN ('scheduled', 'live', 'unknown')
+           AND tipoff_utc BETWEEN now() - CASE WHEN status = 'live' THEN interval '8 hours' ELSE interval '5 hours' END
+                              AND now() + interval '5 minutes'
+    UNION ALL
+    SELECT 'nfl', game_id FROM nfl_games WHERE status IN ('scheduled', 'live', 'unknown')
+           AND kickoff_utc BETWEEN now() - CASE WHEN status = 'live' THEN interval '8 hours' ELSE interval '5.5 hours' END
+                               AND now() + interval '5 minutes'
+    UNION ALL
+    SELECT 'soccer:' || competition, game_id FROM soccer_games WHERE status IN ('scheduled', 'live', 'unknown')
+           AND kickoff_utc BETWEEN now() - CASE WHEN status = 'live' THEN interval '8 hours' ELSE interval '3.5 hours' END
+                               AND now() + interval '5 minutes'"""
+
+
+def _in_progress_ids() -> set[tuple[str, int]]:
+    """(sport or 'soccer:<competition>', game id) of every game in progress (cheap check; no network)."""
     from sqlalchemy import text
-    sql = """
-        SELECT 'nba', count(*) FROM games WHERE status IN ('scheduled', 'live', 'unknown')
-               AND tipoff_utc BETWEEN now() - interval '4 hours' AND now() + interval '5 minutes'
-        UNION ALL
-        SELECT 'nfl', count(*) FROM nfl_games WHERE status IN ('scheduled', 'live', 'unknown')
-               AND kickoff_utc BETWEEN now() - interval '4.5 hours' AND now() + interval '5 minutes'
-        UNION ALL
-        SELECT 'soccer', count(*) FROM soccer_games WHERE status IN ('scheduled', 'live', 'unknown')
-               AND kickoff_utc BETWEEN now() - interval '2.5 hours' AND now() + interval '5 minutes'"""
     with owner_engine().connect() as conn:
-        return {k: int(n) for k, n in conn.execute(text(sql)).all()}
+        return {(k, int(g)) for k, g in conn.execute(text(_IN_PROGRESS)).all()}
+
+
+def _games_in_progress() -> dict[str, int]:
+    ids = _in_progress_ids()
+    return {sp: sum(1 for k, _ in ids if k.split(":")[0] == sp) for sp in ("nba", "nfl", "soccer")}
 
 
 def _soccer_in_progress() -> list[str]:
-    """League slugs with a soccer game in progress (same window as _games_in_progress)."""
-    from sqlalchemy import text
-
+    """League slugs with a soccer game in progress."""
     from polypicker.soccer.leagues import BY_COMPETITION
-    sql = """SELECT DISTINCT competition FROM soccer_games WHERE status IN ('scheduled', 'live', 'unknown')
-             AND kickoff_utc BETWEEN now() - interval '2.5 hours' AND now() + interval '5 minutes'"""
-    with owner_engine().connect() as conn:
-        return [BY_COMPETITION[c].slug for (c,) in conn.execute(text(sql)) if c in BY_COMPETITION]
+    comps = {k.split(":", 1)[1] for k, _ in _in_progress_ids() if k.startswith("soccer:")}
+    return sorted(BY_COMPETITION[c].slug for c in comps if c in BY_COMPETITION)
 
 
 @app.command("scores")
 def scores() -> None:
-    """Live-score job (every few minutes): syncs only the leagues with games in progress; exits fast otherwise."""
+    """Live-score job (every few minutes): syncs only the leagues with games in progress, grades the forecasts of
+    games that just ended (so results and accuracy show minutes after the final whistle), then the combos.
+    Exits fast when nothing is being played."""
     run = _job_start("scores")
+    before = _in_progress_ids()
     live = _games_in_progress()
-    if not any(live.values()):
+    if not before:
         ok = _step("combos", combos_cmd)   # combos whose games ended since the last sync get graded; slots rebuilt
         _dump({"job": "scores", "in_progress": live, "synced": []})
         _job_end(run, "scores", {"combos": ok})
@@ -933,9 +964,30 @@ def scores() -> None:
     if live.get("soccer"):
         done.append(("soccer", all([_step(f"soccer sync {slug}", soccer_sync, league=slug, back_days=1, ahead_days=1, full=False)
                                     for slug in _soccer_in_progress()])))
+    ended = {k.split(":")[0] for k, _ in (before - _in_progress_ids())}   # final now (or rescheduled)
+    if "nba" in ended:
+        done.append(("nba grade", _step("nba grade", grade)))
+        done.append(("value grade", _step("value grade", value_grade)))
+    if "nfl" in ended:
+        done.append(("nfl grade", _step("nfl grade", nfl_grade)))
+    if "soccer" in ended:
+        done.append(("soccer grade", _step("soccer grade", soccer_grade)))
     done.append(("combos", _step("combos", combos_cmd)))
-    _dump({"job": "scores", "in_progress": live, "synced": dict(done)})
+    _dump({"job": "scores", "in_progress": live, "synced": dict(done), "ended": sorted(ended)})
     _job_end(run, "scores", dict(done))
+
+
+@app.command("loop")
+def loop_cmd(minutes: float = typer.Option(320, help="How long to run before handing over to the next loop"),
+             tick: int = typer.Option(180, help="Seconds between live-score syncs"),
+             api_url: str | None = typer.Option(None, envvar="API_PUBLIC_URL", help="API base URL to keep awake")) -> None:
+    """Hosted job loop: live scores every few minutes, run-all at 11:00 and 18:00 UTC and refresh every 30 min
+    22:00-03:30 UTC in the background, never twice for the same slot (see polypicker/loop.py)."""
+    import tempfile
+
+    from polypicker.loop import run_loop
+    _dump(run_loop(owner_engine(), minutes=minutes, tick=tick, api_url=api_url,
+                   logdir=os.environ.get("RUNNER_TEMP") or tempfile.gettempdir()))
 
 
 @app.command("push-models")

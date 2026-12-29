@@ -53,13 +53,21 @@ Repo → Settings → Secrets and variables → Actions:
 - Secrets `ODDS_API_KEY`, `FOOTBALL_DATA_API_KEY` if you have them
 - Variable `API_PUBLIC_URL` = `https://<service>.onrender.com` (no `/api/v1`)
 
-Then Actions → **jobs** → Run workflow → `run-all` to check it end to end: in the log, confirm `nba sync` succeeded
-(NBA.com sometimes blocks cloud servers, see Known limits). Schedules (ET): run-all 06:00 + 13:00,
-refresh every 30 min 17:00–22:30, live scores every 3 min 07:00–01:00.
+Then Actions → **jobs** → Run workflow → `loop` once. That starts the job loop (`polypicker loop`,
+`backend/polypicker/loop.py`), which then runs around the clock:
+- live scores every 3 minutes, and each game's forecasts graded within minutes of the final whistle;
+- `run-all` at 11:00 and 18:00 UTC (06:00 / 13:00 ET), `refresh` every 30 min 22:00–03:30 UTC (17:00–22:30 ET);
+- a ping of the API every 3 minutes, so Render never falls asleep.
+
+Each loop lasts ~5 h and starts its successor. GitHub's own cron is not used for these: it skipped most scheduled
+runs and started the rest hours late. The **watchdog** workflow checks twice an hour and restarts the loop if none
+is running. What already ran is kept in the `job_runs` table, so a missed `run-all` runs late once, never twice.
+To check it end to end, open the running `loop` and confirm `nba sync` succeeds (NBA.com sometimes blocks cloud
+servers, see Known limits). To stop all jobs: disable both the **jobs** and **watchdog** workflows.
 
 ## 6. Uptime monitor (keeps the API awake, alerts you when it's down)
-The jobs only ping Render 07:00–01:00 ET, and GitHub can start scheduled jobs late, so overnight the free API falls
-asleep and the first visitor waits ~1 minute. Add a free monitor (UptimeRobot, Better Stack or similar):
+The job loop pings Render every 3 minutes, but if the loop ever stops, the free API falls asleep and the first
+visitor waits ~1 minute. A free monitor (UptimeRobot, Better Stack or similar) is a second safety net and emails you:
 - HTTP monitor on `https://<service>.onrender.com/api/v1/health`, every **5 minutes**, alert by email/app.
 - A second one on your Vercel URL is useful too.
 

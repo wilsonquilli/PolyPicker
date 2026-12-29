@@ -1,6 +1,5 @@
 # PolyPicker scheduled jobs (replaces launchd on the Mac). They run against Supabase with the owner connection.
-# Schedules are UTC; times below are US Eastern (EST, UTC-5; during EDT everything runs an hour later locally).
-# GitHub may start scheduled runs a few minutes late.
+# Job times are UTC (11:00 / 18:00 UTC = 06:00 / 13:00 ET in winter).
 #
 # Repository secrets (Settings -> Secrets and variables -> Actions):
 #   DATABASE_URL       Supabase session pooler URL as the `postgres` user (required)
@@ -8,30 +7,29 @@
 #   ALERT_WEBHOOK_URL  ntfy.sh topic / Discord / Slack webhook for job-failure alerts (optional, recommended)
 #   FOOTBALL_DATA_API_KEY  football-data.org key (optional)
 # Repository variable (same page, Variables tab):
-#   API_PUBLIC_URL     the Render API URL, e.g. https://polypicker-api.onrender.com: pinged by the scores loop so the
+#   API_PUBLIC_URL     the Render API URL, e.g. https://polypicker-api.onrender.com: pinged by the loop every 3 minutes so the
 #                      free instance doesn't fall asleep (a cold start takes ~1 minute) while people are browsing
 name: jobs
+run-name: ${{ inputs.job || 'scheduled' }}
 
+# How the jobs run: one long `loop` job at a time (polypicker loop, backend/polypicker/loop.py) syncs live scores
+# every 3 minutes, grades games as soon as they end, pings the API so Render never sleeps, and runs run-all
+# (11:00 + 18:00 UTC) and refresh (every 30 min 22:00-03:30 UTC) in the background. After ~5 h it starts the next
+# loop itself, so coverage is continuous. GitHub's own cron is not used for that: it dropped most scheduled runs and
+# started the rest hours late. watchdog.yml restarts the chain if it ever stops.
+# Stop everything: Actions -> jobs -> "..." -> Disable workflow (and the same for watchdog).
 on:
-  schedule:
-    - cron: "0 11 * * *"        # run-all  06:00 ET
-    - cron: "0 18 * * *"        # run-all  13:00 ET
-    - cron: "0,30 22-23 * * *"  # refresh  17:00-18:30 ET
-    - cron: "0,30 0-3 * * *"    # refresh  19:00-22:30 ET
-    - cron: "2 12 * * *"        # scores   07:02-12:50 ET (European football mornings)
-    - cron: "2 18 * * *"        # scores   13:02-18:50 ET
-    - cron: "2 0 * * *"         # scores   19:02-00:50 ET (NBA / NFL nights)
   workflow_dispatch:
     inputs:
       job:
         description: Job to run now
         type: choice
-        options: [run-all, refresh, scores-once, compact, archive]
-        default: run-all
+        options: [loop, run-all, refresh, scores-once, compact, archive]
+        default: loop
 
 permissions:
   contents: write   # archive step publishes finished seasons' Parquet files as a GitHub release
-  actions: write    # keep-alive: re-enable this workflow (GitHub pauses schedules after 60 days without commits)
+  actions: write    # start the next loop; keep watchdog.yml's schedule enabled (GitHub pauses it after 60 idle days)
 
 jobs:
   run:
@@ -39,7 +37,7 @@ jobs:
     timeout-minutes: 355
     concurrency:
       # one run of each job at a time; a new scores loop never overlaps the previous one
-      group: ${{ github.workflow }}-${{ github.event.schedule || inputs.job }}
+      group: ${{ github.workflow }}-${{ inputs.job }}
       cancel-in-progress: false
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -60,12 +58,7 @@ jobs:
         id: pick
         working-directory: .
         run: |
-          case "${{ github.event.schedule }}" in
-            "0 11 * * *"|"0 18 * * *") job=run-all ;;
-            "0,30 22-23 * * *"|"0,30 0-3 * * *") job=refresh ;;
-            "2 12 * * *"|"2 18 * * *"|"2 0 * * *") job=scores-loop ;;
-            *) job="${{ inputs.job }}" ;;
-          esac
+          job="${{ inputs.job }}"
           # Until the database is connected (docs/DEPLOY.md step 5), skip cleanly instead of failing every run.
           if [ -z "$DATABASE_URL" ]; then
             echo "::notice::DATABASE_URL secret isn't set yet (docs/DEPLOY.md step 5): skipping '$job'."
@@ -105,15 +98,16 @@ jobs:
         if: steps.pick.outputs.job == 'scores-once'
         run: polypicker scores
 
-      - name: scores (every 3 minutes for ~5h50)
-        if: steps.pick.outputs.job == 'scores-loop'
-        run: |
-          end=$((SECONDS + 350 * 60 - 300))
-          while [ $SECONDS -lt $end ]; do
-            polypicker scores > /tmp/scores.log 2>&1 || { echo "scores failed:"; tail -20 /tmp/scores.log; }
-            if [ -n "${{ vars.API_PUBLIC_URL }}" ]; then curl -fsS -m 90 -o /dev/null "${{ vars.API_PUBLIC_URL }}/api/v1/health" || echo "API ping failed"; fi
-            sleep 180
-          done
+      - name: loop (live scores every 3 min; run-all and refresh on time; ~5 h)
+        if: steps.pick.outputs.job == 'loop'
+        env:
+          API_PUBLIC_URL: ${{ vars.API_PUBLIC_URL }}
+        run: polypicker loop --minutes 300   # + up to 40 min for a last run-all: under the 355-min job limit
+
+      - name: Start the next loop
+        # Not on a manual cancel (then watchdog.yml restarts it within the hour; disable both workflows to stop).
+        if: steps.pick.outputs.job == 'loop' && !cancelled()
+        run: gh workflow run jobs.yml --ref "${{ github.ref_name }}" -f job=loop
 
       - name: compact
         timeout-minutes: 20   # normally a few minutes; never let a stuck feed hold the runner
@@ -136,6 +130,7 @@ jobs:
               --notes "Season archives written by polypicker archive. Accuracy sums stay in archived_prediction_stats."
           fi
 
-      - name: Keep the schedule alive
-        if: always() && steps.pick.outputs.job == 'run-all'
-        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/jobs.yml/enable" || true
+      - name: Keep the watchdog's schedule alive
+        # GitHub pauses cron schedules after 60 days without a commit; the loop itself doesn't depend on cron.
+        if: always() && steps.pick.outputs.job == 'loop'
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/watchdog.yml/enable" || true

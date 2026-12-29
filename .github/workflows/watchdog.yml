@@ -1,0 +1,36 @@
+# Restarts the job loop (jobs.yml, job "loop") if no loop is running or queued: after a manual cancel, a GitHub
+# outage, or the very first time. Takes a few seconds and does nothing while the loop is healthy. GitHub runs cron
+# schedules late or skips them when busy, which is fine here: the loop starts its own successor, so this is only a
+# backstop. To stop the jobs entirely, disable this workflow and jobs.yml (Actions -> workflow -> "..." -> Disable).
+name: watchdog
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write   # start jobs.yml
+
+concurrency:
+  group: watchdog
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Start the loop if it isn't running
+        run: |
+          active=$(gh run list --workflow jobs.yml --limit 30 --json status,displayTitle \
+            --jq '[.[] | select(.displayTitle == "loop" and (.status == "in_progress" or .status == "queued" or .status == "waiting" or .status == "pending" or .status == "requested"))] | length')
+          if [ "$active" -gt 0 ]; then
+            echo "Loop is running ($active active run(s)): nothing to do."
+          else
+            echo "::warning::No job loop running: starting one."
+            gh workflow run jobs.yml --ref "${{ github.event.repository.default_branch }}" -f job=loop
+          fi
